@@ -6,8 +6,14 @@
 # PURPOSE
 # I want to predict whether a credit card customer defaults on their next
 # payment.
+# How well can we predict whether a credit card customer will default on their
+# next payment? Do a classification tree, a random forest or a neural network do
+# better than logistic regression and LDA on the same test set?
+# I used AUC to see how well the models ranked customers by default risk.
+# I also checked how many defaults they caught and how many false positives
+# they gave at each cutoff.
 # The outcome is default (0 = no default, 1 = default).
-# First I check the data and investigate it and then fit and compare a few
+# First I checked the data and investigate it and then fit and compare a few
 # classification models (logistic regression, LDA, trees and a neural network).
 # I use the training set to fit and tune the models, then compare them on
 # the test set at the end.
@@ -183,13 +189,9 @@ credit$MARRIAGE <- factor(credit$MARRIAGE,
                           levels = c(1, 2, 3),
                           labels = c("Married", "Single", "Other"))
 
-# The repayment status columns are codes and NOT numbers. E.g. the gap between
-# -2 and -1 isn't the same thing as the gap between 3 and 4 months late.
-# So I'm treating them as categories too.
-# Being 3+ months late is rare, so I've grouped the long delays together.
-#
-# In September (PAY_0), enough people were one month late to keep them as
-# their own group. I put delays of two months or more in one group.
+# I treated the repayment status codes as categories. For September
+# (PAY_0), I kept one month late as its own group and put delays of
+# two months or more together.
 credit$PAY_0 <- ifelse(credit$PAY_0 >= 2, 2, credit$PAY_0)
 
 credit$PAY_0 <- factor(credit$PAY_0,
@@ -197,8 +199,8 @@ credit$PAY_0 <- factor(credit$PAY_0,
                        labels = c("Paid on time", "Code -2", "Code 0",
                                   "1 month late", "2+ months late"))
 
-# PAY_2 to PAY_6: code 1 doesn't really show up in these months,
-# so I've grouped every delay together as "Late" (coded as 1).
+# One-month delays were rare in the earlier months (PAY_2 to PAY_6),
+# so I put all delays in one group called "Late".
 credit$PAY_2 <- ifelse(credit$PAY_2 >= 1, 1, credit$PAY_2)
 credit$PAY_3 <- ifelse(credit$PAY_3 >= 1, 1, credit$PAY_3)
 credit$PAY_4 <- ifelse(credit$PAY_4 >= 1, 1, credit$PAY_4)
@@ -238,8 +240,9 @@ sum(is.na(credit))
 # Random 80/20 split: 24,000 customers for training and 6,000 for testing.
 # set.seed() means I get the same split every time I run this.
 # Sampling without replacement so nobody gets picked twice.
-# Everything (EDA, fitting, tuning) uses the training set and the test set
-# is left alone until I do the final comparison.
+# I checked the category counts before carrying out the split.
+# After the split, I used the training set for EDA, fitting and tuning.
+# I saved the test set for the final comparison.
 set.seed(1)
 
 train_rows <- sample(1:nrow(credit), 24000, replace = FALSE)
@@ -532,7 +535,7 @@ library(hnp)
 set.seed(1)
 hnp(logistic_selected)
 # Most of the points were inside the envelope.
-# The top 20 points are above the envelope, so there are some
+# Some of the largest points are above the envelope, so there are some
 # customers the model doesn't fit well. These are probably customers who
 # defaulted when the model gave them a low probability.
 # I'll use the test set later to check how well
@@ -556,6 +559,7 @@ hnp(logistic_selected)
 # categories and the payment amounts are quite skewed.
 
 # I fitted LDA on the training set using all 23 predictors.
+library(MASS)
 lda_fit <- lda(default ~ ., data = credit_train)
 
 lda_fit
@@ -766,8 +770,7 @@ dim(x_test_nn)
 # to give a probability of default. With no hidden layers, the model
 # would have the same form as logistic regression.
 
-# set_random_seed() sets the seed in BOTH R and Python, so I get the same
-# results each time.
+# I set the seed in R and Python to make the fit easier to reproduce.
 set_random_seed(1)
 
 nn_model <- keras_model_sequential(input_shape = ncol(x_train_nn)) %>%
@@ -820,3 +823,184 @@ plot(history)
 # was a bit lower because it's on during training and off during validation.
 # There's no clear rise in validation loss over the 30 epochs, so it
 # doesn't look like it was overfitting. 30 epochs looks like enough.
+
+
+###############################################################################
+# 23. TEST SET PREDICTIONS
+###############################################################################
+
+# I used the same 6,000 test customers for all the models.
+test_actual <- credit_test$default
+
+# For logistic regression, type = "response" gives the default probabilities.
+logistic_prob <- predict(logistic_selected, newdata = credit_test,
+                         type = "response")
+
+# For LDA, I took the posterior probability for group 1 (default).
+lda_prob <- predict(lda_fit, newdata = credit_test)$posterior[, "1"]
+
+# The tree uses the default rate in the leaf each customer ends up in.
+tree_prob <- predict(tree_pruned, newdata = credit_test,
+                     type = "vector")[, "1"]
+
+# The forest score is the proportion of trees that vote for default.
+rf_prob <- predict(rf_fit, newdata = credit_test, type = "prob")[, "1"]
+
+# The network gives a sigmoid output for each row of the scaled test matrix.
+nn_prob <- as.numeric(predict(nn_model, x_test_nn))
+
+# For the baseline, I gave everyone the default rate from the training set.
+threshold_low <- mean(credit_train$default)
+baseline_prob <- rep(threshold_low, length(test_actual))
+
+
+###############################################################################
+# 24. COMPARISON TABLE
+###############################################################################
+
+library(ROCR)
+
+# Sensitivity is the proportion of actual defaults I caught.
+# Specificity is the proportion of customers who didn't default
+# that I correctly classified as no default.
+test_results <- function(prob, threshold) {
+  pred <- ifelse(prob >= threshold, 1, 0)
+  
+  results_table <- table(
+    Predicted = factor(pred, levels = c(0, 1)),
+    Actual = factor(test_actual, levels = c(0, 1))
+  )
+  
+  defaults_caught <- results_table["1", "1"]
+  defaults_missed <- results_table["0", "1"]
+  false_alarms <- results_table["1", "0"]
+  
+  accuracy <- mean(pred == test_actual)
+  sensitivity <- defaults_caught / sum(results_table[, "1"])
+  specificity <- results_table["0", "0"] / sum(results_table[, "0"])
+  
+  # AUC uses the scores before applying a cutoff, so it stays the same
+  # in both tables.
+  auc_result <- performance(prediction(prob, test_actual), "auc")
+  auc <- attributes(auc_result)$y.values[[1]]
+  
+  c(Accuracy = accuracy, Sensitivity = sensitivity,
+    Specificity = specificity, AUC = auc,
+    Defaults_caught = defaults_caught, Defaults_missed = defaults_missed,
+    False_alarms = false_alarms)
+}
+
+# At 0.5, the baseline predicts no default for everyone.
+comparison_05 <- rbind(
+  "Logistic regression" = test_results(logistic_prob, 0.5),
+  "LDA" = test_results(lda_prob, 0.5),
+  "Classification tree" = test_results(tree_prob, 0.5),
+  "Random forest" = test_results(rf_prob, 0.5),
+  "Neural network" = test_results(nn_prob, 0.5),
+  "Baseline (no default)" = test_results(baseline_prob, 0.5)
+)
+
+round(comparison_05, 4)
+# At 0.5, all five models got about 81.5% to 81.9% right. Compared
+# with 77.27% from predicting no default for everyone.
+# They still missed most of the defaults. Out of 1,364, the models
+# caught around 440 to 510. They were definitely better at picking out
+# customers who DIDN'T default, with specificity around 95% to 96%.
+#
+# The neural network had the highest AUC (0.7679), then logistic
+# regression (0.7615), LDA (0.7605) and the random forest (0.7591).
+# The gap between the network and logistic regression was only 0.0064
+# on this split.
+# The tree had a lower AUC (0.6406). Using only two leaves, it can only
+# give customers one out of the two scores.
+
+# I also tried a lower cutoff of around 0.22 (the training default rate).
+# I wanted to see how many more defaults each model picked up
+# and how many extra false positives that would mean.
+comparison_low <- rbind(
+  "Logistic regression" = test_results(logistic_prob, threshold_low),
+  "LDA" = test_results(lda_prob, threshold_low),
+  "Classification tree" = test_results(tree_prob, threshold_low),
+  "Random forest" = test_results(rf_prob, threshold_low),
+  "Neural network" = test_results(nn_prob, threshold_low)
+)
+
+round(comparison_low, 4)
+# At the lower cutoff, logistic regression caught 775 defaults instead
+# of 476. It also gave 788 false positives instead of 207.
+# The random forest caught the most defaults (890), but it also had the
+# most false positives (1,295).
+#
+# Accuracy fell for the other four models because the extra false
+# positives outweighed the extra defaults they caught. The tree gave the
+# same predictions at both cutoffs. Its two scores are around 0.16 and
+# 0.69.
+# So, both cutoffs put the same customers in each class.
+#
+# Which cutoff I'd choose depends on how costly it is to miss a default
+# or wrongly flag someone. Because I don't have those costs in this dataset, I
+# can't say for sure.
+
+write.csv(round(comparison_05, 4), "results/test_comparison_0.5.csv")
+write.csv(round(comparison_low, 4), "results/test_comparison_0.22.csv")
+
+
+###############################################################################
+# 25. ROC CURVES
+###############################################################################
+
+# I plotted the true positive rate against the false positive rate
+# as the cutoff changes.
+rocplot <- function(prob, actual, ...) {
+  pred <- prediction(prob, actual)
+  roc <- performance(pred, "tpr", "fpr")
+  plot(roc, ...)
+}
+
+roc_col <- c("grey25", "steelblue4", "grey50", "darkolivegreen4", "sienna4")
+roc_lty <- c(1, 2, 3, 4, 5)
+
+rocplot(logistic_prob, test_actual, col = roc_col[1], lty = roc_lty[1],
+        lwd = 2, main = "ROC curves on the test set",
+        xlab = "False positive rate (1 - specificity)",
+        ylab = "True positive rate (sensitivity)")
+
+rocplot(lda_prob, test_actual, col = roc_col[2], lty = roc_lty[2],
+        lwd = 2, add = TRUE)
+rocplot(tree_prob, test_actual, col = roc_col[3], lty = roc_lty[3],
+        lwd = 2, add = TRUE)
+rocplot(rf_prob, test_actual, col = roc_col[4], lty = roc_lty[4],
+        lwd = 2, add = TRUE)
+rocplot(nn_prob, test_actual, col = roc_col[5], lty = roc_lty[5],
+        lwd = 2, add = TRUE)
+
+abline(a = 0, b = 1, lty = 2, col = "grey75")
+
+legend("bottomright",
+       legend = c("Logistic regression", "LDA", "Classification tree",
+                  "Random forest", "Neural network"),
+       col = roc_col, lty = roc_lty, lwd = 2, bty = "n")
+# The curves for logistic regression, LDA, the forest and the network
+# stay close together for most of the plot. The tree's curve has one
+# corner because there are only two possible scores.
+#
+# CONCLUSION
+# The neural network had the highest test AUC (0.7679). Logistic
+# regression was pretty close (0.7615) and LDA and the random forest
+# weren't too far off. The tree with two leaves came last (0.6406).
+#
+# At 0.5, logistic regression caught 476 defaults and gave 207 false
+# positives. The neural network caught 450 and gave 179 false positives.
+# All five models still missed most of the defaults at that cutoff.
+# At around 0.22, the network caught more defaults than logistic
+# regression (833 vs 775) and it gave more false positives aswell
+# (983 vs 788).
+#
+# I think the more flexible models didn't make much of a difference overall,
+# so I'd stick with logistic regression. Its AUC
+# was close to the network's and I can use odds ratios and confidence
+# intervals to explain how the predictors relate to default.
+#
+# September repayment status was the only split in the pruned tree
+# and came out top in the random forest's importance plot. I only used one train/test
+# split, so the models might rank differently on another split.

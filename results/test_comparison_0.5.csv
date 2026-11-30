@@ -1,0 +1,7 @@
+"","Accuracy","Sensitivity","Specificity","AUC","Defaults_caught","Defaults_missed","False_alarms"
+"Logistic regression",0.8175,0.349,0.9553,0.7615,476,888,207
+"LDA",0.8185,0.3702,0.9504,0.7605,505,859,230
+"Classification tree",0.8148,0.3211,0.9601,0.6406,438,926,185
+"Random forest",0.8167,0.3732,0.9472,0.7591,509,855,245
+"Neural network",0.8178,0.3299,0.9614,0.7679,450,914,179
+"Baseline (no default)",0.7727,0,1,0.5,0,1364,0
