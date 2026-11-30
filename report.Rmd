@@ -1,0 +1,72 @@
+---
+title: "Predicting Credit Card Default: Comparing Logistic Regression, LDA, Tree-Based Methods and a Neural Network"
+subtitle: "MAST6100 Final Project (Individual)"
+author: "Himani Patel"
+date: "December 2026"
+output: word_document
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+```
+
+**GitHub repository:** https://github.com/himanixox/mast6100-final-project
+
+# 1. Introduction
+
+(to write)
+
+# 2. Data
+
+(to write)
+
+# 3. Exploratory Data Analysis
+
+(to write)
+
+```{r pay0-plot, fig.cap = "Figure 1: September repayment status by default outcome (training data)."}
+knitr::include_graphics("figures/pay0_by_default.png")
+```
+
+# 4. Methods
+
+## 4.1 Evaluation
+
+(to write)
+
+## 4.2 Logistic regression (GLM)
+
+(to write)
+
+## 4.3 Linear discriminant analysis
+
+(to write)
+
+## 4.4 Classification tree, bagging and random forest
+
+(to write)
+
+## 4.5 Neural network
+
+(to write)
+
+# 5. Results
+
+(to write)
+
+```{r comparison-table}
+comparison_05 <- read.csv("results/test_comparison_0.5.csv", row.names = 1)
+knitr::kable(comparison_05, caption = "Table: Test set results with a 0.5 cutoff.")
+```
+
+# 6. Discussion and limitations
+
+(to write)
+
+# 7. Conclusion
+
+(to write)
+
+# References
+
+(to write)

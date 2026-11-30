@@ -523,6 +523,9 @@ exp(10000 * coefs[c("BILL_AMT3", "BILL_AMT6", "PAY_AMT1",
 # credit limit doesn't necessarily mean that raising someone's limit would make them
 # less likely to default.
 
+# Saving the odds ratios so I can put them in the report.
+write.csv(round(odds_ratios, 4), "results/odds_ratios.csv")
+
 
 ###############################################################################
 # 16. RESIDUAL CHECK WITH A HALF-NORMAL PLOT
