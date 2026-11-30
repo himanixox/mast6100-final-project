@@ -88,3 +88,4 @@ then run `R/credit_default_analysis.R` from the top.
   and the neural network's ReLU, sigmoid and cross-entropy loss).
 - Wrote the results section: odds ratio table with CIs for 
   the GLM, the other models, both comparison tables and the ROC curves.
+- Wrote the discussion/limitations and conclusion sections, so my draft of the report is done!!

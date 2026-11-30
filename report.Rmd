@@ -316,11 +316,37 @@ For four of the five models, the extra false positives outnumbered the extra def
 
 # 6. Discussion and limitations
 
-(to write)
+The neural network had the highest test AUC (0.7679), only 0.0064 above logistic regression (0.7615). LDA and the random forest were close to both, and the two-leaf tree had a lower AUC of 0.6406. September’s repayment status stood out to me across multiple parts of the analysis. It was the only split in the pruned tree and ranked first in the forest’s importance plot. Logistic regression already picked up the difference between customers who paid on time and those who were late, which might help explain why the more flexible models didn't add much here.
+
+The main takeaway I got from this analysis was seeing the trade-off between predictive performance and interpretability. With logistic regression, I could say that customers who were two or more months late in September had about five times the odds of default of those who paid on time, keeping the other predictors fixed (95% CI 4.31 to 5.78). The network’s prediction comes from weights and biases working together across the layers, so it’s harder to explain what each predictor contributes. Because the AUCs were really close, I’d rather use the model I can explain more easily, instead of a more flexible model.
+
+At the 0.5 cutoff, all five models missed most of the defaults. The network had the highest AUC, but at that cutoff it caught only 450 defaults compared with 476 for logistic regression. Accuracy was around 82% for all five models, even though each one missed most of the defaults. Lowering the cutoff helped most of the models catch more defaults, but it also meant flagging more customers who didn’t default. That's the trade-off. To choose a better cutoff, I’d want to know what each type of mistake actually costs the bank.
+
+**Limitations in how I did the analysis:**
+
+- I only used one random train/test split. The differences in AUC between the top four models were very small, so a different split could change their order. Using cross-validation or the bootstrap (from the lectures) could help me see how stable the differences in AUC are.
+- Neural network: I only tried one architecture and one dropout rate, so a different combination might have done a bit better.
+- LDA assumes that the predictors are jointly normal within each class, which doesn’t fit the 0/1 indicators or the skewed amounts.
+- In logistic regression, I assumed a linear relationship between each numerical predictor and the log odds of default
+- The p-values and CIs treat the model as fixed, so they might make the estimates look more certain than they actually are.
+
+**Dataset limitations:**
+
+- It's from one bank in Taiwan in 2005, so the results might not apply in 2026 or in other countries.
+- Some of the codes aren't explained in the dataset's description, which makes results like the low odds for codes −2 and 0 a bit hard to interpret.
+- It also doesn't include income or employment, which would have definitely helped predict default.
+- Using sex and marital status as predictors could be unfair in real lending decisions.
+
+If I were to do this analysis again, I’d use repeated cross-validation to check how stable the results are. I’d also try boosting as another comparison and use the bank’s costs to choose a more appropriate cutoff.
 
 # 7. Conclusion
 
-(to write)
+Six months of repayment history and customer details helped predict default in the following month. Four models had test AUCs of around 0.76, compared with 0.50 for the baseline. The two-leaf tree had the lowest AUC of 0.6406 and all five models still missed most defaults at the 0.5 cutoff.
+
+So the more flexible models didn't really do better than logistic regression on this data.
+I’d choose logistic regression for this dataset. The neural network had the highest AUC, but it outperformed logistic regression by only 0.0064 on one train/test split. LDA and the random forest had similar AUCs to logistic regression. With logistic regression, I could also use odds ratios and confidence intervals to explain how recent late payments and credit limit were associated with default.
+
+Overall, a simple model I could interpret was enough for this dataset analysis. Maybe better data such as income, or choosing the cutoff based on real costs would make more of a difference than a more complicated model.
 
 # References
 
