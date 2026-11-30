@@ -5,11 +5,12 @@
 
 # PURPOSE
 # I want to predict whether a credit card customer defaults on their next
-# payment. default is the response (0 = no default, 1 = default).
-# First I check the data, then explore it and then fit and compare a few
+# payment.
+# The outcome is default (0 = no default, 1 = default).
+# First I check the data and investigate it and then fit and compare a few
 # classification models (logistic regression, LDA, trees and a neural network).
-# All the fitting and tuning is done on the training set, and the test set is
-# only used at the end to compare them.
+# I use the training set to fit and tune the models, then compare them on
+# the test set at the end.
 #
 # THE DATA
 # Default of Credit Card Clients (Yeh and Lien, 2009), from the UCI Machine
@@ -28,7 +29,7 @@
 ###############################################################################
 
 # Read in the CSV (the first row has the column names).
-# credit_raw is the original data and credit is the copy I work with.
+# credit_raw is the original data and credit is the copy i'm working with.
 credit_raw <- read.csv("data/credit_default.csv", header = TRUE)
 
 credit <- credit_raw
@@ -39,11 +40,11 @@ credit <- credit_raw
 ###############################################################################
 
 # The UCI file calls the columns ID, X1 to X23 and Y, which is really
-# confusing to work with. Checking the order first before I rename them.
+# confusing to work with. I'm checking the order first before I rename them.
 names(credit)
 
 # Renaming them using the names from the UCI variable description.
-# These need to be in the exact same order as the columns above.
+# They need to be in the exact same order as the columns above.
 # PAY_0 to PAY_6 = repayment status (PAY_0 is September, PAY_6 is April).
 # UCI skips PAY_1 for some reason, but I kept their names so it matches.
 # BILL_AMT1 to 6 = bill amounts, PAY_AMT1 to 6 = amounts paid.
@@ -69,7 +70,7 @@ dim(credit)
 # What type of data is in each column
 str(credit)
 
-# Missing values overall and then for each column
+# Missing values overall and then missing values for each column
 sum(is.na(credit))
 colSums(is.na(credit))
 
@@ -109,12 +110,12 @@ table(credit$PAY_4)
 table(credit$PAY_5)
 table(credit$PAY_6)
 
-# Most people are -2, -1 or 0 in every month. Being 4+ months late is quite
-# rare (less than 160 people in any month).
-# Something weird I found: code 1 (one month late) is really common in PAY_0
-# (3,688 people) but almost disappears in the earlier months - 28 in PAY_2,
-# 4 in PAY_3, 2 in PAY_4 and none at all in PAY_5 and PAY_6.
-# It looks like the earlier months were recorded differently, so I need to
+# The most common codes in each month are -2, -1 and 0. Fewer than 160 people
+# were four or more months late in any given month.
+# One thing I noticed was how much the count for code 1 changed by month.
+# There were 3,688 in September, 28 in August, 4 in July, 2 in June and
+# none in May or April.
+# It might be that the earlier months were recorded differently, so I'll need to
 # remember this when I prepare the variables.
 
 
@@ -130,25 +131,25 @@ summary(credit[, c("LIMIT_BAL", "AGE",
                    "PAY_AMT4", "PAY_AMT5", "PAY_AMT6")])
 
 # Credit limits go from NT$10,000 to NT$1,000,000 and ages from 21 to 79.
-# Some of the bills are negative, but that can happen if someone overpaid,
-# so I don't think they're mistakes and I've left them in.
-# For the bills and payments the means are extremely bigger than the medians,
-# meaning that a few people have huge amounts.
+# Some of the bills are negative but that can happen if someone overpaid,
+# so I've left them.
+# For the bills and payments, the means are extremely larger than the medians,
+# so only a few people have huge amounts.
 
 
 ###############################################################################
 # 6. CHECK FOR REPEATED RECORDS
 ###############################################################################
 
-# Check if any customer ID appears more than once.
+# Checking if any customer ID appears more than once.
 sum(duplicated(credit$ID))
 
-# Check for rows that are exactly the same after ID is left out.
+# Checking for rows that are exactly the same after ID is removed.
 # ID is the first column so -1 leaves it out.
 sum(duplicated(credit[, -1]))
 
 # No repeated IDs, but 35 rows are identical to another row apart from ID.
-# However, different people can easily have the same values (e.g. people
+# However, it's easy for different people to have the same values (e.g. people
 # with no bills and no payments), so I've kept them in.
 
 
@@ -156,7 +157,7 @@ sum(duplicated(credit[, -1]))
 # 7. PREPARING THE VARIABLES
 ###############################################################################
 
-# ID's just a row number, not something that predicts default, so get rid of it.
+# I dropped ID because it just identifies each record. It doesn't predict default.
 credit$ID <- NULL
 
 # SEX, EDUCATION and MARRIAGE are categories, so I've turned them into factors.
@@ -182,13 +183,13 @@ credit$MARRIAGE <- factor(credit$MARRIAGE,
                           levels = c(1, 2, 3),
                           labels = c("Married", "Single", "Other"))
 
-# The repayment status columns are codes, not numbers. E.g. the gap between
+# The repayment status columns are codes and NOT numbers. E.g. the gap between
 # -2 and -1 isn't the same thing as the gap between 3 and 4 months late.
 # So I'm treating them as categories too.
 # Being 3+ months late is rare, so I've grouped the long delays together.
 #
-# PAY_0 (September): kept 1 month late separate from 2+ months late,
-# since there are loads of people in both groups.
+# In September (PAY_0), enough people were one month late to keep them as
+# their own group. I put delays of two months or more in one group.
 credit$PAY_0 <- ifelse(credit$PAY_0 >= 2, 2, credit$PAY_0)
 
 credit$PAY_0 <- factor(credit$PAY_0,
@@ -259,7 +260,7 @@ table(credit_test$default)
 prop.table(table(credit_train$default))
 prop.table(table(credit_test$default))
 
-# 24,000 training and 6,000 test customers, both with 24 columns
+# 24,000 training and 6,000 test customers. They both have 24 columns
 # (23 predictors and the response).
 # 21.97% defaulted in the training set and 22.73% in the test set.
 # They're a bit different because the split is random, but both are close
@@ -273,12 +274,12 @@ prop.table(table(credit_test$default))
 # Using the training data only, so we're not using the test set yet.
 # prop.table(..., 1) gives proportions across each row, so the column
 # labelled 1 is the default rate for each group.
-# These only look at one variable at a time, so they don't account for
-# the other predictors.
+# These only look at one variable at a time, so they don't take the other
+# predictors into account.
 
 # Accuracy if I just predicted "no default" for everyone in training
 mean(credit_train$default == 0)
-# 78.03% of training customers didn't default, so we need to beat this accuracy.
+# Guessing "no default" for everyone gets 78.03% accuracy on the training set.
 
 # SEX
 table(credit_train$SEX, credit_train$default)
@@ -300,19 +301,18 @@ prop.table(table(credit_train$PAY_0, credit_train$default), 1)
 table(credit_train$PAY_2, credit_train$default)
 prop.table(table(credit_train$PAY_2, credit_train$default), 1)
 # Men defaulted a bit more than women (24.04% vs 20.62%).
-# Education: 19.34% for graduate school, 23.43% for university and 24.96% for
-# high school, so default goes up a bit as education goes down.
-# The "Other/unknown" group is a bit weird: only 6.75% defaulted, but it's only
-# 385 people and it's mostly the unexplained codes,
-# so it might just be how those codes were recorded.
-# Married 23.26%, single 20.83%, other 23.41% (only 299 people in other).
+# The default rate was 19.34% for graduate school, 23.43% for university
+# and 24.96% for high school. It was 6.75% in "Other/unknown", but that was
+# a smaller group of 385 people and most of them had unexplained codes.
+# Married customers had a default rate of 23.26%, single customers 20.83%
+# and the "Other" group 23.41% (299 people).
 #
-# Repayment status have the biggest differences. In September, people
-# who paid on time or had codes -2 or 0 defaulted 13-17% of the time, but it
-# jumps to 33.49% for 1 month late and 69.37% for 2+ months late.
-# August shows a similar pattern: 55.53% of people who were late defaulted,
-# compared to 16-18% for everyone else.
-# So recent repayment history looks like it'll be the most useful predictor.
+# Repayment status showed the biggest differences. In September, the
+# default rate was 13-17% for people who paid on time or had codes -2 or 0.
+# It went up to 33.49% for one month late and 69.37% for two months or more.
+# In August, 55.53% of people who were late defaulted, compared with 16-18%
+# in the other groups.
+# This means that repayment status is worth looking at in the models.
 
 # Bar chart of September repayment status (split by whether they defaulted)
 library(ggplot2)
@@ -356,9 +356,8 @@ age_plot <- ggplot(credit_train) + theme_minimal() +
 
 age_plot
 
-# The payments are so skewed that the boxes get squashed at the bottom,
-# so I've plotted log(1 + payment) instead. The +1 is so that people who
-# paid 0 don't break the log. This is just for the plot, the data hasn't changed.
+# The payment boxplots looked squashed, so I plotted log(1 + payment).
+# Adding 1 means zero payments can go on the plot too.
 payment_plot <- ggplot(credit_train) + theme_minimal() +
   geom_boxplot(aes(y = log(1 + PAY_AMT1),
                    x = factor(default, labels = c("No default", "Default")))) +
@@ -367,22 +366,23 @@ payment_plot <- ggplot(credit_train) + theme_minimal() +
 
 payment_plot
 # Median credit limit is NT$150,000 for people who didn't default and only
-# NT$90,000 for people who did, so lower limits go with more defaults.
-# Age barely makes a difference as the median is 34 for both groups and the
-# boxes are almost the same.
+# NT$90,000 for people who did. So lower limits go with more defaults.
+# Age doesn't really make a difference as the median is 34 for both groups and the
+# boxes are nearly the same.
 # The September bill is a bit lower for people who defaulted (median 19,881 vs 23,237)
 # but there's a lot of overlap.
-# Payments show a more obvious difference where people who defaulted paid less
+# Payments have a more obvious difference where people who defaulted paid less
 # (median 1,616 vs 2,483) and at least a quarter of them paid nothing at all in September
 # (their box goes all the way down to 0).
-# The dots past the whiskers are just large values. They're not mistakes, so I've kept them.
+# Note: The dots past the whiskers are just large values.
+#       The plot doesn't tell me if those values are errors, so I've kept them.
 
 
 ###############################################################################
 # 11. EDA: CORRELATION BETWEEN PREDICTORS
 ###############################################################################
 
-# Checking if some predictors carry the same information.
+# Checking if some predictors share the same information.
 # Correlated predictors make the regression coefficients less stable and
 # harder to interpret, so this is important for the logistic regression.
 round(cor(credit_train[, c("BILL_AMT1", "BILL_AMT2", "BILL_AMT3",
@@ -401,10 +401,11 @@ round(cor(credit_train[, c("LIMIT_BAL", "AGE", "BILL_AMT1", "PAY_AMT1")]), 2)
 #
 # EDA SUMMARY
 # - About 22% default, so accuracy has to be compared to the 78% baseline.
-# - Repayment status (especially September) shows the biggest differences.
-# - Credit limit and payment amount look useful, age not really.
-# - Demographics only show small differences.
-# - None of these separate people who default perfectly on their own, so I will
+# - Repayment status, especially in September, showed the clearest difference
+#   in default rates.
+# - Credit limit and payment amount looked useful too.
+# - Age doesn't really look useful.
+# - However, none of these separate people who default on their own, so I'll
 #   be fitting models with all the predictors together (starting with logistic regression).
 
 
@@ -423,26 +424,22 @@ ggsave("figures/payment_by_default.png", payment_plot, width = 6, height = 4.5)
 # 13. FULL LOGISTIC REGRESSION MODEL
 ###############################################################################
 
-# Logistic regression is a GLM with a binomial response and a logit link:
-# log(p / (1 - p)) = b0 + b1*x1 + ... + bk*xk
-# where p is the probability of defaulting. It keeps the predicted
-# probabilities between 0 and 1, which is what we want.
-# The coefficients are found by maximum likelihood.
-# default ~ . means use all 23 predictors (Training data only).
-# It assumes the numerical predictors have a linear effect on the log-odds
-# and that customers are independent of each other.
+# I fitted a binomial GLM with a logit link. If p is the chance of default,
+# the model is log(p / (1 - p)) = b0 + b1*x1 + ... + bk*xk.
+# The model estimates the coefficients by maximum likelihood.
+# default ~ . uses all 23 predictors in the training set.
+# The model assumes the log odds change linearly with each numerical predictor
+# when the others are held fixed. It also assumes that customers' outcomes
+# are independent given their predictors.
 logistic_full <- glm(default ~ ., family = binomial, data = credit_train)
 
 summary(logistic_full)
-# The deviance drops from 25,271 (null model, no predictors) to 20,787 with
-# all the predictors involved, so they definitely help. AIC is 20,867.
-# Repayment status in September (PAY_0) has the biggest coefficients.
-# Note with the bill amounts: none of them are significant on
-# their own and their signs keep flipping (BILL_AMT1 negative, BILL_AMT2
-# positive, BILL_AMT4 negative...).But, that's what we'd expect from the EDA,
-# because they're so correlated (0.80 to 0.95). The model can't really tell
-# which month's bill actually matters, so the individual estimates are unstable
-# and have big errors compared to their size.
+# The deviance fell from 25,271 with just an intercept to 20,787
+# with all the predictors. The full model's AIC was 20,867.
+# The bill coefficients have a mix of positive and negative signs,
+# and none of them were individually significant at the 5% level in the full model.
+# The strong correlations between the bills make the individual
+# coefficients harder to interpret.
 
 
 ###############################################################################
@@ -458,27 +455,25 @@ library(MASS)
 logistic_selected <- stepAIC(logistic_full, direction = "both")
 
 summary(logistic_selected)
-# stepAIC removed BILL_AMT1, BILL_AMT2, BILL_AMT4, BILL_AMT5, PAY_AMT3,
-# PAY_AMT4 and PAY_2. AIC went from 20,867 to 20,856, so it's slightly simpler
-# (deviance only went from 20,787 to 20,794).
-# Only 2 of the 6 bill amounts are left. BILL_AMT3 is significant now even
-# though it wasn't in the full model, which I think is because the other
-# bills were all saying the same thing, so now it's just taken over for them.
-# PAY_2 was possibly dropped because it's quite similar to PAY_0 and PAY_3.
-# Also the p-values don't account for the stepwise selection,
-# so they might be a bit smaller than they should be.
+# stepAIC dropped BILL_AMT1, BILL_AMT2, BILL_AMT4, BILL_AMT5, PAY_AMT3,
+# PAY_AMT4 and PAY_2. The AIC went down from 20,867 to 20,856, while
+# the deviance slightly went up from 20,787 to 20,794.
+# Only two of the six bills are left. BILL_AMT3 has a smaller p-value
+# after the other bills were taken out. Since the bills are so closely
+# related, I need to be careful. 
+# The p-values also don't account for choosing the model on this data.
 
 
 ###############################################################################
 # 15. ODDS RATIOS AND CONFIDENCE INTERVALS
 ###############################################################################
 
-# Taking exp() of each coefficient gives the odds ratio. Tells you how
-# much the odds of defaulting get multiplied by if that variable goes up by 1
-# (or compared to the reference group for factors), with everything else the same.
-# Above 1 = more likely to default, below 1 = less likely.
-# For the confidence intervals I did estimate +/- 1.96 * standard error,
-# then exp() of both ends so they're on the odds ratio scale too.
+# I used exp() to turn the predictor coefficients into odds ratios.
+# This tells me what happens to the odds of default for a one-unit increase,
+# or for a category compared with its reference group, while still keeping the other
+# predictors fixed. An odds ratio above 1 means higher odds.
+# I worked out the approximate 95% intervals as estimate +/- 1.96 times
+# the standard error and then used exp() on both ends.
 coefs <- summary(logistic_selected)$coefficients
 
 odds_ratios <- data.frame(
@@ -504,7 +499,8 @@ exp(10000 * coefs[c("BILL_AMT3", "BILL_AMT6", "PAY_AMT1",
 #   the odds (95% CI 1.30 to 1.69).
 # - being late in the earlier months also increases the odds, but by less:
 #   around 1.70 times for July (PAY_3), 1.29 for June and 1.44 for May.
-#   The CI for April (PAY_6) goes down to 0.9994, so it's only just significant.
+#   The CI for April (PAY_6) goes down to 0.9994, so it just includes 1 and
+#   isn't significant at the 5% level.
 # - each extra NT$100,000 of credit limit is associated with around 18% lower odds.
 # - each extra NT$10,000 paid in September is associated with around 12%
 #   lower odds and in August around 9% lower odds.
@@ -514,36 +510,89 @@ exp(10000 * coefs[c("BILL_AMT3", "BILL_AMT6", "PAY_AMT1",
 # - women have around 0.87 times the odds of men (95% CI 0.81 to 0.93) and
 #   single customers have around 0.87 times the odds of married customers.
 # - codes -2 and 0 in September have lower odds than paying on time (0.69 and
-#   0.54). This matches the EDA, but the codes aren't explained so I can't really
+#   0.54). This matches the EDA, BUT the codes aren't explained so I can't really
 #   say why.
 # - Other/unknown education has around 0.31 times the odds, but this is the
 #   small group from the EDA so I don't think this means much.
 # University vs graduate school, high school vs graduate school and "other"
 # marriage all have CIs that include 1, so they aren't significant.
-# Odds ratios are found by taking exp(coefficient).
-# These are changes in odds, not percentage point changes in probability.
-# Note: they are only associations. E.g, the bank
-# probably gives higher limits to customers it already thinks are safe.
+# These figures compare odds. E.g, 18% lower odds for a higher
+# credit limit doesn't necessarily mean that raising someone's limit would make them
+# less likely to default.
 
 
 ###############################################################################
 # 16. RESIDUAL CHECK WITH A HALF-NORMAL PLOT
 ###############################################################################
 
-###############################################################################
-# 16. RESIDUAL CHECK WITH A HALF-NORMAL PLOT
-###############################################################################
-
-# Use a half-normal plot with a simulation envelope to check the residuals
-# of the selected logistic model.
-# I set a seed so we can repeat the simulations.
+# I used a half-normal plot to check the residuals from the selected model.
+# I set a seed so I get the same simulated envelope each time.
 library(hnp)
 
 set.seed(1)
 hnp(logistic_selected)
-# Most of the points sit inside the simulated envelope.
+# Most of the points were inside the envelope.
 # The top 20 points are above the envelope, so there are some
 # customers the model doesn't fit well. These are probably customers who
 # defaulted when the model gave them a low probability.
-# Note: remember that this doesn't prove the model is correct or predicts well.
-# Still need to investigate it using the test data.
+# I'll use the test set later to check how well
+# the model predicts for customers outside the training set.
+
+
+###############################################################################
+# 17. LINEAR DISCRIMINANT ANALYSIS (LDA)
+###############################################################################
+
+# I wanted to see how LDA compared with logistic regression.
+# Logistic regression estimates the chance of default directly.
+# LDA starts by looking at how the predictors are distributed in each
+# group and then uses Bayes' theorem to work out the chance of default.
+
+# LDA assumes the predictors are jointly normally distributed within
+# each group and that both groups have the same covariance matrix.
+# That gives a linear decision boundary just like logistic regression,
+# even though the two models are fitted differently. The normality
+# assumption is a bit of a stretch here because some predictors are
+# categories and the payment amounts are quite skewed.
+
+# I fitted LDA on the training set using all 23 predictors.
+lda_fit <- lda(default ~ ., data = credit_train)
+
+lda_fit
+# The probabilities from before are about 0.78 for no default and 0.22 for default,
+# which are just proportions in the training set.
+#
+# The group means show something similar to the EDA. Customers who
+# defaulted had a lower average credit limit (NT$130,015 vs NT$178,453)
+# and paid less on average in September (NT$3,385 vs NT$6,345).
+# Around 33% of them were at least two months late in September,
+# compared with about 4% of customers who didn't default.
+#
+# Being at least two months late in September adds about 2.10 to the
+# LD1 score compared with paying on time, keeping the other predictors
+# fixed. A higher credit limit moves the score down in this fit.
+# The bill coefficients have a mix of positive and negative signs.
+# The monthly bills are closely related, so I need to be careful when looking at
+# one particular month.
+
+# There are two groups, so LDA gives each customer one score (LD1).
+plot(lda_fit)
+# A lot of customers in both groups have scores around -1.
+# The scores for people who defaulted are more spread out and more
+# of them have positive scores. There's still a lot of overlap.
+
+# predict() gives the estimated probability for each group and picks
+# the group with the higher probability. Here, a default probability
+# above 0.5 gives a prediction of default.
+lda_train_pred <- predict(lda_fit, newdata = credit_train)
+
+# Compare the predicted classes with what actually happened.
+table(Predicted = lda_train_pred$class, Actual = credit_train$default)
+
+mean(lda_train_pred$class == credit_train$default)
+# Training accuracy was 82.12%, compared with 78.03% from guessing
+# "no default" for everyone.
+# LDA caught 1,974 of the 5,272 defaults (37.44% sensitivity), so it
+# still missed 3,298. It correctly found 17,734 of the 18,728
+# customers who didn't default (94.69% specificity).
+# I'll use the test set later to see how well this holds up.

@@ -7,8 +7,8 @@ I'm doing the analysis in R.
 ## Research question
 
 Can we predict whether a credit card customer will
-default on their next payment, and do more flexible models
-(trees and a neural network) actually do better than logistic regression?
+default on their next payment and do more flexible models
+(trees and a neural network) actually do a better job than logistic regression?
 
 ## Data
 
@@ -20,7 +20,7 @@ the UCI Machine Learning Repository.
 - 23 predictors (credit limit, sex, education, marital status,
   age, 6 months of repayment status, bill amounts and payment amounts)
 - Response: default next month (1 = yes, 0 = no).
-  About 22% of customers defaulted.
+  Around 22% of customers defaulted.
 
 The CSV is saved in `data/credit_default.csv`.
 
@@ -46,9 +46,13 @@ then run `R/credit_default_analysis.R` from the top.
 - Grouped the unexplained education and marriage codes and the long repayment delays.
 - Split the data 80/20 into training (24,000) and test (6,000) sets.
 - EDA on the training data: default rates by group, boxplots and correlations.
-- Repayment status seems to matter the most and the bill amounts
-  are all really correlated with each other.
+- Repayment status matters the most and the bill amounts
+  are all correlated with each other.
 - Fitted the logistic regression (GLM) with all predictors and
   then used stepAIC to simplify it.
 - Looked at the odds ratios and confidence intervals and
   checked the residuals with a half-normal plot.
+  
+- Fitted LDA as an alternative to the logistic regression.
+- The LDA coefficients mostly agree with the logistic regression,
+  but the score plot shows a lot of overlap between the two groups.
