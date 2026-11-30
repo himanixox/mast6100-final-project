@@ -1,2 +1,44 @@
-# mast6100-final-project
-MAST6100 final project: predicting credit card default
+# MAST6100 Final Project: Predicting Credit Card Default
+
+This is my individual final project for MAST6100
+(Machine Learning and Deep Learning).
+I'm doing the analysis in R.
+
+## Research question
+
+Can we predict whether a credit card customer will
+default on their next payment, and do more flexible models
+(trees and a neural network) actually do better than logistic regression?
+
+## Data
+
+Default of Credit Card Clients (Yeh and Lien, 2009) from
+the UCI Machine Learning Repository.
+
+- Link: https://doi.org/10.24432/C55S3H
+- 30,000 customers from a bank in Taiwan (April to September 2005)
+- 23 predictors (credit limit, sex, education, marital status,
+  age, 6 months of repayment status, bill amounts and payment amounts)
+- Response: default next month (1 = yes, 0 = no).
+  About 22% of customers defaulted.
+
+The CSV is saved in `data/credit_default.csv`.
+
+## How to run
+
+Open `mast6100-final-project.Rproj` in RStudio,
+then run `R/credit_default_analysis.R` from the top.
+
+## Progress log
+
+### 29th November 2026
+- Set up the GitHub repo and RStudio project.
+- Downloaded the dataset from UCI and added it to the data folder.
+
+### 30th November 2026
+- Started the main script.
+- Renamed the columns using the UCI variable names.
+- Checked for missing values, odd category codes,
+  value ranges and repeated rows.
+- Found some education/marriage codes that aren't explained, and that
+  one-month-late (code 1) almost never appears in the earlier repayment months.
