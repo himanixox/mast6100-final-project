@@ -19,7 +19,7 @@ I’ve managed my own investments for a few years, which got me interested in ho
 
 I used data on 30,000 customers from a bank in Taiwan. This dataset has real data with 23 predictors, including six months of repayment history.
 
-My research question was:
+My research question is:
 
 > *Can we predict whether a credit card customer will default on their next payment, and do more flexible models (a classification tree, random forest and neural network) actually do better than logistic regression and LDA?*
 
@@ -72,13 +72,13 @@ I used the training set for this part and kept the test set for the final model 
 The biggest differences I found were in repayment status. Figure 1 shows the September results. About 13–17% of customers who paid on time or had codes −2 or 0 went on to default. The rate went up to 33.49% for customers who were one month late and 69.37% for those who were two or more months late. That last group was the only one where more customers defaulted than didn't. I saw a same kind of pattern show up in August, where 55.53% of late customers defaulted, compared with around 16–18% in the other groups.
 
 
-```{r pay0-plot, fig.cap = "Figure 1: September repayment status by default outcome (training data)."}
+```{r pay0-plot, out.width = "80%", fig.cap = "Figure 1: September repayment status by default outcome (training data)."}
 knitr::include_graphics("figures/pay0_by_default.png")
 ```
 
 From Figure 2, we can see that customers who defaulted tended to have lower credit limits. Their median was NT$90,000, compared with NT$150,000 for customers who didn’t default. The boxes still overlapped quite a bit, so customers with similar limits could have different outcomes. Customers who defaulted also paid less in September. Their median payment was NT$1,616 compared with NT$2,483 and at least a quarter of them paid nothing that month. The age distributions looked similar as both groups had a median of 34.
 
-```{r limit-plot, fig.cap = "Figure 2: Credit limit by default outcome (training data)."}
+```{r limit-plot, out.width = "70%", fig.cap = "Figure 2: Credit limit by default outcome (training data)."}
 knitr::include_graphics("figures/limit_by_default.png")
 ```
 
