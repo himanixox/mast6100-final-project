@@ -417,3 +417,133 @@ ggsave("figures/pay0_by_default.png", pay0_plot, width = 7, height = 4.5)
 ggsave("figures/limit_by_default.png", limit_plot, width = 6, height = 4.5)
 ggsave("figures/age_by_default.png", age_plot, width = 6, height = 4.5)
 ggsave("figures/payment_by_default.png", payment_plot, width = 6, height = 4.5)
+
+
+###############################################################################
+# 13. FULL LOGISTIC REGRESSION MODEL
+###############################################################################
+
+# Logistic regression is a GLM with a binomial response and a logit link:
+# log(p / (1 - p)) = b0 + b1*x1 + ... + bk*xk
+# where p is the probability of defaulting. It keeps the predicted
+# probabilities between 0 and 1, which is what we want.
+# The coefficients are found by maximum likelihood.
+# default ~ . means use all 23 predictors (Training data only).
+# It assumes the numerical predictors have a linear effect on the log-odds
+# and that customers are independent of each other.
+logistic_full <- glm(default ~ ., family = binomial, data = credit_train)
+
+summary(logistic_full)
+# The deviance drops from 25,271 (null model, no predictors) to 20,787 with
+# all the predictors involved, so they definitely help. AIC is 20,867.
+# Repayment status in September (PAY_0) has the biggest coefficients.
+# Note with the bill amounts: none of them are significant on
+# their own and their signs keep flipping (BILL_AMT1 negative, BILL_AMT2
+# positive, BILL_AMT4 negative...).But, that's what we'd expect from the EDA,
+# because they're so correlated (0.80 to 0.95). The model can't really tell
+# which month's bill actually matters, so the individual estimates are unstable
+# and have big errors compared to their size.
+
+
+###############################################################################
+# 14. MODEL SELECTION USING AIC
+###############################################################################
+
+# Use stepAIC() to see if a simpler model is better.
+# AIC = -2*log-likelihood + 2*(number of parameters), (it rewards fit but
+# penalises extra parameters). Lower AIC is better.
+# direction = "both" lets it remove terms and add them back again.
+library(MASS)
+
+logistic_selected <- stepAIC(logistic_full, direction = "both")
+
+summary(logistic_selected)
+# stepAIC removed BILL_AMT1, BILL_AMT2, BILL_AMT4, BILL_AMT5, PAY_AMT3,
+# PAY_AMT4 and PAY_2. AIC went from 20,867 to 20,856, so it's slightly simpler
+# (deviance only went from 20,787 to 20,794).
+# Only 2 of the 6 bill amounts are left. BILL_AMT3 is significant now even
+# though it wasn't in the full model, which I think is because the other
+# bills were all saying the same thing, so now it's just taken over for them.
+# PAY_2 was possibly dropped because it's quite similar to PAY_0 and PAY_3.
+# Also the p-values don't account for the stepwise selection,
+# so they might be a bit smaller than they should be.
+
+
+###############################################################################
+# 15. ODDS RATIOS AND CONFIDENCE INTERVALS
+###############################################################################
+
+# Taking exp() of each coefficient gives the odds ratio. Tells you how
+# much the odds of defaulting get multiplied by if that variable goes up by 1
+# (or compared to the reference group for factors), with everything else the same.
+# Above 1 = more likely to default, below 1 = less likely.
+# For the confidence intervals I did estimate +/- 1.96 * standard error,
+# then exp() of both ends so they're on the odds ratio scale too.
+coefs <- summary(logistic_selected)$coefficients
+
+odds_ratios <- data.frame(
+  odds_ratio = exp(coefs[, "Estimate"]),
+  lower_95 = exp(coefs[, "Estimate"] - 1.96 * coefs[, "Std. Error"]),
+  upper_95 = exp(coefs[, "Estimate"] + 1.96 * coefs[, "Std. Error"]),
+  p_value = coefs[, "Pr(>|z|)"]
+)
+
+round(odds_ratios, 4)
+
+# Credit limit is in NT dollars so a 1 dollar change is basically nothing.
+exp(100000 * coefs["LIMIT_BAL", "Estimate"])
+# Same thing for the bill and payment amounts, but per NT$10,000 since
+# the odds ratios above all just round to 1.
+exp(10000 * coefs[c("BILL_AMT3", "BILL_AMT6", "PAY_AMT1",
+                    "PAY_AMT2", "PAY_AMT5", "PAY_AMT6"), "Estimate"])
+# Comparing customers with the same values for the other predictors
+# (reference groups are male, graduate school, married and paid on time):
+# - customers who were 2+ months late in September have around 4.99 times
+#   the odds of defaulting of customers who paid on time (95% CI 4.31 to 5.78).
+# - customers who were 1 month late in September have around 1.48 times
+#   the odds (95% CI 1.30 to 1.69).
+# - being late in the earlier months also increases the odds, but by less:
+#   around 1.70 times for July (PAY_3), 1.29 for June and 1.44 for May.
+#   The CI for April (PAY_6) goes down to 0.9994, so it's only just significant.
+# - each extra NT$100,000 of credit limit is associated with around 18% lower odds.
+# - each extra NT$10,000 paid in September is associated with around 12%
+#   lower odds and in August around 9% lower odds.
+# - a higher July bill (BILL_AMT3) is associated with slightly higher odds.
+# - each extra year of age is associated with around 0.5% higher odds, which
+#   is very small.
+# - women have around 0.87 times the odds of men (95% CI 0.81 to 0.93) and
+#   single customers have around 0.87 times the odds of married customers.
+# - codes -2 and 0 in September have lower odds than paying on time (0.69 and
+#   0.54). This matches the EDA, but the codes aren't explained so I can't really
+#   say why.
+# - Other/unknown education has around 0.31 times the odds, but this is the
+#   small group from the EDA so I don't think this means much.
+# University vs graduate school, high school vs graduate school and "other"
+# marriage all have CIs that include 1, so they aren't significant.
+# Odds ratios are found by taking exp(coefficient).
+# These are changes in odds, not percentage point changes in probability.
+# Note: they are only associations. E.g, the bank
+# probably gives higher limits to customers it already thinks are safe.
+
+
+###############################################################################
+# 16. RESIDUAL CHECK WITH A HALF-NORMAL PLOT
+###############################################################################
+
+###############################################################################
+# 16. RESIDUAL CHECK WITH A HALF-NORMAL PLOT
+###############################################################################
+
+# Use a half-normal plot with a simulation envelope to check the residuals
+# of the selected logistic model.
+# I set a seed so we can repeat the simulations.
+library(hnp)
+
+set.seed(1)
+hnp(logistic_selected)
+# Most of the points sit inside the simulated envelope.
+# The top 20 points are above the envelope, so there are some
+# customers the model doesn't fit well. These are probably customers who
+# defaulted when the model gave them a low probability.
+# Note: remember that this doesn't prove the model is correct or predicts well.
+# Still need to investigate it using the test data.

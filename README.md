@@ -48,3 +48,7 @@ then run `R/credit_default_analysis.R` from the top.
 - EDA on the training data: default rates by group, boxplots and correlations.
 - Repayment status seems to matter the most and the bill amounts
   are all really correlated with each other.
+- Fitted the logistic regression (GLM) with all predictors and
+  then used stepAIC to simplify it.
+- Looked at the odds ratios and confidence intervals and
+  checked the residuals with a half-normal plot.
