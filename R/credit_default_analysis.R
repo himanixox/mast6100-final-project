@@ -264,3 +264,156 @@ prop.table(table(credit_test$default))
 # 21.97% defaulted in the training set and 22.73% in the test set.
 # They're a bit different because the split is random, but both are close
 # to the 22.12% in the full data.
+
+
+###############################################################################
+# 9. EDA: CATEGORICAL PREDICTORS
+###############################################################################
+
+# Using the training data only, so we're not using the test set yet.
+# prop.table(..., 1) gives proportions across each row, so the column
+# labelled 1 is the default rate for each group.
+# These only look at one variable at a time, so they don't account for
+# the other predictors.
+
+# Accuracy if I just predicted "no default" for everyone in training
+mean(credit_train$default == 0)
+# 78.03% of training customers didn't default, so we need to beat this accuracy.
+
+# SEX
+table(credit_train$SEX, credit_train$default)
+prop.table(table(credit_train$SEX, credit_train$default), 1)
+
+# EDUCATION
+table(credit_train$EDUCATION, credit_train$default)
+prop.table(table(credit_train$EDUCATION, credit_train$default), 1)
+
+# MARRIAGE
+table(credit_train$MARRIAGE, credit_train$default)
+prop.table(table(credit_train$MARRIAGE, credit_train$default), 1)
+
+# Repayment status in September (most recent month)
+table(credit_train$PAY_0, credit_train$default)
+prop.table(table(credit_train$PAY_0, credit_train$default), 1)
+
+# Repayment status in August
+table(credit_train$PAY_2, credit_train$default)
+prop.table(table(credit_train$PAY_2, credit_train$default), 1)
+# Men defaulted a bit more than women (24.04% vs 20.62%).
+# Education: 19.34% for graduate school, 23.43% for university and 24.96% for
+# high school, so default goes up a bit as education goes down.
+# The "Other/unknown" group is a bit weird: only 6.75% defaulted, but it's only
+# 385 people and it's mostly the unexplained codes,
+# so it might just be how those codes were recorded.
+# Married 23.26%, single 20.83%, other 23.41% (only 299 people in other).
+#
+# Repayment status have the biggest differences. In September, people
+# who paid on time or had codes -2 or 0 defaulted 13-17% of the time, but it
+# jumps to 33.49% for 1 month late and 69.37% for 2+ months late.
+# August shows a similar pattern: 55.53% of people who were late defaulted,
+# compared to 16-18% for everyone else.
+# So recent repayment history looks like it'll be the most useful predictor.
+
+# Bar chart of September repayment status (split by whether they defaulted)
+library(ggplot2)
+
+pay0_plot <- ggplot(credit_train) + theme_minimal() +
+  geom_bar(aes(x = PAY_0, fill = factor(default, labels = c("No default", "Default")))) +
+  labs(
+    title = "September repayment status by default outcome",
+    x = "Repayment status in September (PAY_0)",
+    y = "Number of customers",
+    fill = "Outcome"
+  )
+
+pay0_plot
+# 2+ months late is the only group where more people defaulted than didn't default.
+# Code 0 is the biggest group but most of them didn't default.
+
+
+###############################################################################
+# 10. EDA: NUMERICAL PREDICTORS
+###############################################################################
+
+# Summaries for people who didn't default (0) and people who did (1)
+summary(credit_train[credit_train$default == 0, c("LIMIT_BAL", "AGE", "BILL_AMT1", "PAY_AMT1")])
+summary(credit_train[credit_train$default == 1, c("LIMIT_BAL", "AGE", "BILL_AMT1", "PAY_AMT1")])
+
+# Boxplots to compare the two groups
+limit_plot <- ggplot(credit_train) + theme_minimal() +
+  geom_boxplot(aes(y = LIMIT_BAL,
+                   x = factor(default, labels = c("No default", "Default")))) +
+  labs(title = "Credit limit by default outcome",
+       x = "Outcome", y = "Credit limit (NT dollars)")
+
+limit_plot
+
+age_plot <- ggplot(credit_train) + theme_minimal() +
+  geom_boxplot(aes(y = AGE,
+                   x = factor(default, labels = c("No default", "Default")))) +
+  labs(title = "Age by default outcome",
+       x = "Outcome", y = "Age (years)")
+
+age_plot
+
+# The payments are so skewed that the boxes get squashed at the bottom,
+# so I've plotted log(1 + payment) instead. The +1 is so that people who
+# paid 0 don't break the log. This is just for the plot, the data hasn't changed.
+payment_plot <- ggplot(credit_train) + theme_minimal() +
+  geom_boxplot(aes(y = log(1 + PAY_AMT1),
+                   x = factor(default, labels = c("No default", "Default")))) +
+  labs(title = "September payment by default outcome",
+       x = "Outcome", y = "log(1 + payment)")
+
+payment_plot
+# Median credit limit is NT$150,000 for people who didn't default and only
+# NT$90,000 for people who did, so lower limits go with more defaults.
+# Age barely makes a difference as the median is 34 for both groups and the
+# boxes are almost the same.
+# The September bill is a bit lower for people who defaulted (median 19,881 vs 23,237)
+# but there's a lot of overlap.
+# Payments show a more obvious difference where people who defaulted paid less
+# (median 1,616 vs 2,483) and at least a quarter of them paid nothing at all in September
+# (their box goes all the way down to 0).
+# The dots past the whiskers are just large values. They're not mistakes, so I've kept them.
+
+
+###############################################################################
+# 11. EDA: CORRELATION BETWEEN PREDICTORS
+###############################################################################
+
+# Checking if some predictors carry the same information.
+# Correlated predictors make the regression coefficients less stable and
+# harder to interpret, so this is important for the logistic regression.
+round(cor(credit_train[, c("BILL_AMT1", "BILL_AMT2", "BILL_AMT3",
+                           "BILL_AMT4", "BILL_AMT5", "BILL_AMT6")]), 2)
+
+round(cor(credit_train[, c("PAY_AMT1", "PAY_AMT2", "PAY_AMT3",
+                           "PAY_AMT4", "PAY_AMT5", "PAY_AMT6")]), 2)
+
+round(cor(credit_train[, c("LIMIT_BAL", "AGE", "BILL_AMT1", "PAY_AMT1")]), 2)
+# The bill amounts are strongly correlated with each other (0.80 to
+# 0.95), which is not unusual because someone's balance doesn't really change much
+# from one month to the next. The payments however, are way less correlated (0.13 to 0.30).
+# Credit limit, age, bill and payment aren't strongly related (all under 0.3).
+# The bill correlations could make their coefficients in the logistic
+# regression unstable and hard to interpret, so I need to keep an eye on that.
+#
+# EDA SUMMARY
+# - About 22% default, so accuracy has to be compared to the 78% baseline.
+# - Repayment status (especially September) shows the biggest differences.
+# - Credit limit and payment amount look useful, age not really.
+# - Demographics only show small differences.
+# - None of these separate people who default perfectly on their own, so I will
+#   be fitting models with all the predictors together (starting with logistic regression).
+
+
+###############################################################################
+# 12. SAVE THE EDA PLOTS
+###############################################################################
+
+# Saving the plots into my figures folder so I can use them in the report.
+ggsave("figures/pay0_by_default.png", pay0_plot, width = 7, height = 4.5)
+ggsave("figures/limit_by_default.png", limit_plot, width = 6, height = 4.5)
+ggsave("figures/age_by_default.png", age_plot, width = 6, height = 4.5)
+ggsave("figures/payment_by_default.png", payment_plot, width = 6, height = 4.5)

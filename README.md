@@ -45,3 +45,6 @@ then run `R/credit_default_analysis.R` from the top.
 - Turned sex, education, marriage and repayment status into factors.
 - Grouped the unexplained education and marriage codes and the long repayment delays.
 - Split the data 80/20 into training (24,000) and test (6,000) sets.
+- EDA on the training data: default rates by group, boxplots and correlations.
+- Repayment status seems to matter the most and the bill amounts
+  are all really correlated with each other.
