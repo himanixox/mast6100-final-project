@@ -79,4 +79,7 @@ then run `R/credit_default_analysis.R` from the top.
   all ended up with very similar AUCs (around 0.76).
 
 - Started writing the report in R Markdown.
-- Wrote the introduction and data sections.
+- Wrote the introduction (motivation, research question and section outline) and the data section.
+- Set up a Word template so the report uses Times New Roman font
+- Fixed up the tables so they look clear and readable in Word
+- Wrote the EDA section with the repayment status bar chart and the credit limit boxplot.

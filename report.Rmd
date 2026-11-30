@@ -61,17 +61,32 @@ I randomly split the data into a training set of 24,000 customers and a test set
 
 ## 2.3 Limitations
 
-The dataset fits the brief, as it's got more than 1,000 observations, 10 predictors and no missing data. Because the outcome is binary, it suits a classification problem.
+The dataset fits the brief, as it's got more than 1,000 observations, 10 predictors and no missing data. Because it's binary, it suits a classification problem.
 
-It does have some limitations. The data came from only one bank in Taiwan in 2005, and repayment behaviour and lending can change over time and in different countries. The codes not explained in the dataset's description make some results harder to interpret. It also doesn't include things like income or employment, which would probably help predict default. Lastly, it includes sex, age and marital status. These are useful for seeing how default relates to customer characteristics, but using them in real lending decisions wouldn't be fair, so I've also kept that in mind when interpreting the models.
+It does have some limitations. The data came from only one bank in Taiwan in 2005 and repayment behaviour and lending can change over time and in different countries. The codes not explained in the dataset's description make some results harder to interpret. It also doesn't include things like income or employment, which would probably help predict default. Lastly, it includes sex, age and marital status. These are useful for seeing how default relates to customer characteristics, but using them in real lending decisions wouldn't be fair, so I've also kept that in mind when interpreting the models.
 
 # 3. Exploratory Data Analysis
 
-(to write)
+I used the training set for this part and kept the test set for the final model comparison.
+
+The biggest differences I found were in repayment status. Figure 1 shows the September results. About 13–17% of customers who paid on time or had codes −2 or 0 went on to default. The rate went up to 33.49% for customers who were one month late and 69.37% for those who were two or more months late. That last group was the only one where more customers defaulted than didn't. I saw a same kind of pattern show up in August, where 55.53% of late customers defaulted, compared with around 16–18% in the other groups.
+
 
 ```{r pay0-plot, fig.cap = "Figure 1: September repayment status by default outcome (training data)."}
 knitr::include_graphics("figures/pay0_by_default.png")
 ```
+
+From Figure 2, we can see that customers who defaulted tended to have lower credit limits. Their median was NT$90,000, compared with NT$150,000 for customers who didn’t default. The boxes still overlapped quite a bit, so customers with similar limits could have different outcomes. Customers who defaulted also paid less in September. Their median payment was NT$1,616 compared with NT$2,483 and at least a quarter of them paid nothing that month. The age distributions looked similar as both groups had a median of 34.
+
+```{r limit-plot, fig.cap = "Figure 2: Credit limit by default outcome (training data)."}
+knitr::include_graphics("figures/limit_by_default.png")
+```
+
+There were smaller differences between the demographic groups. The default rate was 24.04% for men and 20.62% for women. It also rose from 19.34% in the graduate school group to 24.96% in the high school group.
+
+I also looked at the correlations between the numerical predictors. The six monthly bill amounts had correlations from 0.80 to 0.95, so they stood out the most. Customers with a high bill in one month tended to have high bills in other months too. The payment amounts were less correlated (0.13 to 0.30). I expected the bill amounts individual coefficients in the logistic regression to be unstable and hard to interpret.
+
+Overall, none of the predictors separated the two groups on their own, as there was still quite a bit of overlap between the groups. So, I fitted models that used all 23 predictors together.
 
 # 4. Methods
 
