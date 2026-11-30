@@ -2,8 +2,9 @@
 title: "Predicting Credit Card Default: Comparing Logistic Regression, LDA, Tree-Based Methods and a Neural Network"
 subtitle: "MAST6100 Final Project (Individual)"
 author: "Himani Patel"
-date: "December 2026"
-output: word_document
+output:
+  word_document:
+    reference_docx: word-template.docx
 ---
 
 ```{r setup, include = FALSE}
@@ -14,11 +15,54 @@ knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
 
 # 1. Introduction
 
-(to write)
+I’ve managed my own investments for a few years, which got me interested in how people use data to judge financial risk. For this project, I wanted to look at that from a bank’s POV. The credit card default dataset stood out to me because I could use real repayment records to see how much a customer’s history tells us about whether they’ll default the following month.
+
+I used data on 30,000 customers from a bank in Taiwan. This dataset has real data with 23 predictors, including six months of repayment history.
+
+My research question was:
+
+> *Can we predict whether a credit card customer will default on their next payment, and do more flexible models (a classification tree, random forest and neural network) actually do better than logistic regression and LDA?*
+
+I used logistic regression as the baseline because it's a GLM, so I can interpret its coefficients as odds ratios with confidence intervals. The neural network’s hidden layers and non-linear activation functions make it more flexible, so it can pick up more complicated patterns in the data. The weights across those layers work together to make a prediction, which makes it harder to explain what one weight alone is doing.
+
+Section 2 talks about the data and how I prepared it. Section 3 talks about the exploratory data analysis. Section 4 explains how each model works and how I fitted and evaluated each of them. Section 5 presents and displays the results, Section 6 discusses the limitations, and Section 7 gives my conclusion.
 
 # 2. Data
 
-(to write)
+## 2.1 Source
+
+I used the Default of Credit Card Clients dataset from the UCI Machine Learning Repository (Yeh, 2009). I downloaded the CSV file, saved it in the `data` folder of my repository without changing it, and imported it into R using `read.csv()`. It contains records for 30,000 credit card customers in Taiwan. I used 23 predictors, including age, credit limit and six months of account history. This history covers April to September 2005 and includes repayment status, bill amounts and payments made. I wanted to predict whether each customer would default the following month. In the dataset, 1 means default and 0 means no default.
+
+Table 1: Variables in the dataset.
+| Variable | Description | Type |
+|---|---|---|
+| LIMIT_BAL | Credit limit (NT dollars) | Numerical |
+| SEX | Male or female | Categorical |
+| EDUCATION | Graduate school, university, high school, other | Categorical |
+| MARRIAGE | Married, single, other | Categorical |
+| AGE | Age in years | Numerical |
+| PAY_0, PAY_2 to PAY_6 | Repayment status, September (PAY_0) back to April (PAY_6) | Categorical |
+| BILL_AMT1 to BILL_AMT6 | Bill amount, September to April (NT dollars) | Numerical |
+| PAY_AMT1 to PAY_AMT6 | Amount paid, September to April (NT dollars) | Numerical |
+| default | Defaulted the following month (1 = yes, 0 = no) | Response |
+
+## 2.2 Data quality and preparation
+
+I found no missing values, so I didn't need to fill in any gaps. In total, 6,636 customers (22.12%) defaulted. This means that predicting "no default" for everyone would already get 77.88% right, so I couldn't rely on accuracy alone to judge the models.
+
+I removed the customer ID because it was only used to identify each record. I treated sex, education and marital status as categorical variables. The dataset description didn't explain education codes 0, 5 and 6, and code 4 ("other") only had 123 customers, so I grouped all of these under "Other/unknown". I put marital status code 0 in with "Other" for the same reason.
+
+The repayment status columns use −1 for paid on time and 1 to 8 for the number of months late, but codes −2 and 0 also appear and aren't explained. Since these are codes rather than measurements, I treated repayment status as categorical. I looked at how often each code appeared before deciding which ones to group. In September there were 3,688 one month delays, so I kept those separate from delays of two months or more. One month delays almost disappeared in the earlier months (28 in August and none at all in May or April), which suggests those months were recorded differently, so I combined all delays into one "Late" group for those months. I chose these groups only from how often each code appeared, not from who defaulted, so the test set didn't affect them.
+
+I kept the negative bill amounts and unusually large payments because I didn't find any clear reason to treat them as errors. A negative bill can happen if a customer overpaid. I also found 35 rows that were identical to another row apart from ID. Different customers can easily have the same values (for example no bills and no payments), so I kept them.
+
+I randomly split the data into a training set of 24,000 customers and a test set of 6,000. This was an 80/20 split and I set the random seed to 1 so I could reproduce it. The default rate was 21.97% in the training set and 22.73% in the test set. I used the training set to explore the data, fit the models and choose their settings. I kept the test set separate until the end and used it for the final comparison.
+
+## 2.3 Limitations
+
+The dataset fits the brief, as it's got more than 1,000 observations, 10 predictors and no missing data. Because the outcome is binary, it suits a classification problem.
+
+It does have some limitations. The data came from only one bank in Taiwan in 2005, and repayment behaviour and lending can change over time and in different countries. The codes not explained in the dataset's description make some results harder to interpret. It also doesn't include things like income or employment, which would probably help predict default. Lastly, it includes sex, age and marital status. These are useful for seeing how default relates to customer characteristics, but using them in real lending decisions wouldn't be fair, so I've also kept that in mind when interpreting the models.
 
 # 3. Exploratory Data Analysis
 
@@ -56,7 +100,15 @@ knitr::include_graphics("figures/pay0_by_default.png")
 
 ```{r comparison-table}
 comparison_05 <- read.csv("results/test_comparison_0.5.csv", row.names = 1)
-knitr::kable(comparison_05, caption = "Table: Test set results with a 0.5 cutoff.")
+
+table_05 <- comparison_05
+table_05[, 1:3] <- round(100 * table_05[, 1:3], 1)
+table_05$AUC <- round(table_05$AUC, 3)
+
+knitr::kable(table_05,
+             col.names = c("Accuracy (%)", "Sensitivity (%)", "Specificity (%)",
+                           "AUC", "Defaults caught", "Defaults missed", "False positives"),
+             caption = "Table 2: Test set results with a 0.5 cutoff.")
 ```
 
 # 6. Discussion and limitations
@@ -69,4 +121,4 @@ knitr::kable(comparison_05, caption = "Table: Test set results with a 0.5 cutoff
 
 # References
 
-(to write)
+Yeh, I. (2009). Default of Credit Card Clients [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C55S3H

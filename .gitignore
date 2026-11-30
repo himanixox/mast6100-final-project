@@ -53,3 +53,8 @@ rsconnect/
 src/*.o
 src/*.so
 src/*.dll
+
+# Knitted Word report and Word's temp files (but keep the template)
+*.docx
+~$*
+!word-template.docx
