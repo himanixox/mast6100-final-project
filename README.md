@@ -77,3 +77,6 @@ then run `R/credit_default_analysis.R` from the top.
   catching defaults and false positives.
 - Logistic regression, LDA, the random forest and the neural network
   all ended up with very similar AUCs (around 0.76).
+
+- Started writing the report in R Markdown.
+- Wrote the introduction and data sections.
