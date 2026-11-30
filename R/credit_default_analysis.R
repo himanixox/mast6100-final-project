@@ -704,3 +704,119 @@ varImpPlot(rf_fit, main = "Random forest variable importance")
 # status were the lowest on that same measure.
 # Age ranked quite high on the Gini measure, even though the age
 # boxplots looked similar for both groups.
+
+
+###############################################################################
+# 20. NEURAL NETWORK: PREPARING THE DATA
+###############################################################################
+
+# I used Python 3.11 for my Keras setup. These lines go before
+# Keras starts Python.
+Sys.setenv(RETICULATE_PYTHON = "managed")
+reticulate::py_require(python_version = "3.11")
+library(keras3)
+
+# I used model.matrix() to turn the categories into
+# dummy columns of 0s and 1s. The -1 leaves out the intercept.
+x_nn <- model.matrix(default ~ . - 1, data = credit_train)
+y_nn <- credit_train$default
+
+# I held back 20% of the training data to see how the network
+# was doing after each epoch.
+set.seed(1)
+nn_val_rows <- sample(1:nrow(credit_train),
+                      size = floor(0.2 * nrow(credit_train)))
+
+# Some of the amounts are in the hundreds of thousands, while the
+# dummy columns are just 0 or 1. I used scale() to make sure they were on a
+# similar scale, using only the rows I was going to fit the network on.
+x_train_nn <- scale(x_nn[-nn_val_rows, ])
+y_train_nn <- y_nn[-nn_val_rows]
+
+# scale() saves the means and standard deviations used.
+# I took them out with attr() so I could use them again below.
+nn_centres <- attr(x_train_nn, "scaled:center")
+nn_scales <- attr(x_train_nn, "scaled:scale")
+
+# I used the same means and standard deviations for validation and testing.
+x_val_nn <- scale(x_nn[nn_val_rows, ],
+                  center = nn_centres, scale = nn_scales)
+y_val_nn <- y_nn[nn_val_rows]
+
+x_test_nn <- model.matrix(default ~ . - 1, data = credit_test)
+x_test_nn <- scale(x_test_nn, center = nn_centres, scale = nn_scales)
+y_test_nn <- credit_test$default
+
+dim(x_train_nn)
+dim(x_val_nn)
+dim(x_test_nn)
+
+
+###############################################################################
+# 21. NEURAL NETWORK: BUILDING THE MODEL
+###############################################################################
+
+# I used two hidden layers with 32 and 16 units. Each unit takes a
+# weighted sum of its inputs, adds a bias and applies ReLU, max(0, z).
+# ReLU lets the network fit non-linear patterns.
+# Dropout sets around 30% of the outputs from each hidden layer to zero
+# at random during training. This is supposed to help with overfitting.
+#
+# The last layer has one unit. It uses sigmoid, 1 / (1 + exp(-z))
+# to give a probability of default. With no hidden layers, the model
+# would have the same form as logistic regression.
+
+# set_random_seed() sets the seed in BOTH R and Python, so I get the same
+# results each time.
+set_random_seed(1)
+
+nn_model <- keras_model_sequential(input_shape = ncol(x_train_nn)) %>%
+  layer_dense(units = 32, activation = "relu") %>%
+  layer_dropout(rate = 0.3) %>%
+  layer_dense(units = 16, activation = "relu") %>%
+  layer_dropout(rate = 0.3) %>%
+  layer_dense(units = 1, activation = "sigmoid")
+
+summary(nn_model)
+# There are 1,857 weights and biases in total.
+# The first layer has (40 + 1) x 32 = 1,312, the second has
+# (32 + 1) x 16 = 528, and the output layer has 16 + 1 = 17.
+# My logistic model had 31 coefficients. I could turn those
+# into odds ratios, BUT it's harder to explain what one weight is
+# doing when it works with weights across multiple layers.
+
+# I used binary cross-entropy because default is either 0 or 1.
+# Minimising this loss is the same as maximising the Bernoulli likelihood.
+# Back-propagation works out the gradients. RMSprop uses them to update
+# the weights and biases.
+nn_model %>% compile(
+  loss = "binary_crossentropy",
+  optimizer = optimizer_rmsprop(),
+  metrics = c("accuracy")
+)
+
+
+###############################################################################
+# 22. NEURAL NETWORK: FITTING
+###############################################################################
+
+# I used 30 epochs and batches of 128.
+# One epoch is one pass through the rows used to fit the network.
+# I checked the loss and accuracy on the validation rows after each pass.
+history <- nn_model %>% fit(
+  x_train_nn, y_train_nn,
+  epochs = 30,
+  batch_size = 128,
+  validation_data = list(x_val_nn, y_val_nn)
+)
+
+plot(history)
+# Validation loss dropped from 0.452 to 0.423. It dropped the most in
+# the first 10 epochs, then it started levelling off.
+# There's no clear increase in validation loss over the 30 epochs.
+#
+# By the last epoch, validation accuracy was 82.52% and training
+# accuracy was 81.78%. Dropout might be the reason as to why training accuracy
+# was a bit lower because it's on during training and off during validation.
+# There's no clear rise in validation loss over the 30 epochs, so it
+# doesn't look like it was overfitting. 30 epochs looks like enough.

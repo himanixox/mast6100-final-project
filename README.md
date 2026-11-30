@@ -59,3 +59,9 @@ then run `R/credit_default_analysis.R` from the top.
 - Fitted a classification tree and pruned it with cross-validation.
 - Fitted bagging and a random forest and compared them with OOB error
   (The random forest was slightly better).
+- Got keras up and working (had to switch to Python 3.11 because TensorFlow
+  doesn't support 3.13).
+- Fitted a neural network with two hidden layers and dropout (used 20% of the
+  training set for validation).
+- Validation loss levelled off after around 10 epochs and didn't go back up.
+  NO sign of overfitting.
