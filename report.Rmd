@@ -33,7 +33,6 @@ Section 2 talks about the data and how I prepared it. Section 3 talks about the 
 
 I used the Default of Credit Card Clients dataset from the UCI Machine Learning Repository (Yeh, 2009). I downloaded the CSV file, saved it in the `data` folder of my repository without changing it, and imported it into R using `read.csv()`. It contains records for 30,000 credit card customers in Taiwan. I used 23 predictors, including age, credit limit and six months of account history. This history covers April to September 2005 and includes repayment status, bill amounts and payments made. I wanted to predict whether each customer would default the following month. In the dataset, 1 means default and 0 means no default.
 
-Table 1: Variables in the dataset.
 | Variable | Description | Type |
 |---|---|---|
 | LIMIT_BAL | Credit limit (NT dollars) | Numerical |
@@ -45,6 +44,8 @@ Table 1: Variables in the dataset.
 | BILL_AMT1 to BILL_AMT6 | Bill amount, September to April (NT dollars) | Numerical |
 | PAY_AMT1 to PAY_AMT6 | Amount paid, September to April (NT dollars) | Numerical |
 | default | Defaulted the following month (1 = yes, 0 = no) | Response |
+
+Table: Table 1: Variables in the dataset.
 
 ## 2.2 Data quality and preparation
 
@@ -101,14 +102,21 @@ knitr::include_graphics("figures/pay0_by_default.png")
 ```{r comparison-table}
 comparison_05 <- read.csv("results/test_comparison_0.5.csv", row.names = 1)
 
-table_05 <- comparison_05
-table_05[, 1:3] <- round(100 * table_05[, 1:3], 1)
-table_05$AUC <- round(table_05$AUC, 3)
+table_05 <- data.frame(
+  Accuracy = round(100 * comparison_05$Accuracy, 1),
+  Sensitivity = round(100 * comparison_05$Sensitivity, 1),
+  Specificity = round(100 * comparison_05$Specificity, 1),
+  AUC = round(comparison_05$AUC, 3),
+  Caught = comparison_05$Defaults_caught,
+  Missed = comparison_05$Defaults_missed,
+  FP = comparison_05$False_alarms
+)
+rownames(table_05) <- c("Logistic", "LDA", "Tree", "Forest", "Network", "Baseline")
 
 knitr::kable(table_05,
-             col.names = c("Accuracy (%)", "Sensitivity (%)", "Specificity (%)",
-                           "AUC", "Defaults caught", "Defaults missed", "False positives"),
-             caption = "Table 2: Test set results with a 0.5 cutoff.")
+             col.names = c("Acc (%)", "Sens (%)", "Spec (%)", "AUC",
+                           "Caught", "Missed", "FP"),
+             caption = "Table 2: Test set results with a 0.5 cutoff. Sens = sensitivity, Spec = specificity, Caught/Missed = defaults caught/missed, FP = false positives.")
 ```
 
 # 6. Discussion and limitations
