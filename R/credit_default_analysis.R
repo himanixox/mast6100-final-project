@@ -150,3 +150,117 @@ sum(duplicated(credit[, -1]))
 # No repeated IDs, but 35 rows are identical to another row apart from ID.
 # However, different people can easily have the same values (e.g. people
 # with no bills and no payments), so I've kept them in.
+
+
+###############################################################################
+# 7. PREPARING THE VARIABLES
+###############################################################################
+
+# ID's just a row number, not something that predicts default, so get rid of it.
+credit$ID <- NULL
+
+# SEX, EDUCATION and MARRIAGE are categories, so I've turned them into factors.
+# The first level is the reference group in logistic regression.
+credit$SEX <- factor(credit$SEX, levels = c(1, 2), labels = c("Male", "Female"))
+
+# EDUCATION: code 4 ("other") only has 123 people and 0, 5 and 6 aren't
+# explained, so I've grouped all of these together as "Other/unknown".
+# If I didn't do this, some groups would be too small to estimate properly.
+# First change 0 to 4, then change anything above 4 (so 5 and 6) to 4.
+credit$EDUCATION <- ifelse(credit$EDUCATION == 0, 4, credit$EDUCATION)
+credit$EDUCATION <- ifelse(credit$EDUCATION > 4, 4, credit$EDUCATION)
+
+credit$EDUCATION <- factor(credit$EDUCATION,
+                           levels = c(1, 2, 3, 4),
+                           labels = c("Graduate school", "University",
+                                      "High school", "Other/unknown"))
+
+# MARRIAGE: code 0 isn't explained (54 people), so I've put it in with "Other".
+credit$MARRIAGE <- ifelse(credit$MARRIAGE == 0, 3, credit$MARRIAGE)
+
+credit$MARRIAGE <- factor(credit$MARRIAGE,
+                          levels = c(1, 2, 3),
+                          labels = c("Married", "Single", "Other"))
+
+# The repayment status columns are codes, not numbers. E.g. the gap between
+# -2 and -1 isn't the same thing as the gap between 3 and 4 months late.
+# So I'm treating them as categories too.
+# Being 3+ months late is rare, so I've grouped the long delays together.
+#
+# PAY_0 (September): kept 1 month late separate from 2+ months late,
+# since there are loads of people in both groups.
+credit$PAY_0 <- ifelse(credit$PAY_0 >= 2, 2, credit$PAY_0)
+
+credit$PAY_0 <- factor(credit$PAY_0,
+                       levels = c(-1, -2, 0, 1, 2),
+                       labels = c("Paid on time", "Code -2", "Code 0",
+                                  "1 month late", "2+ months late"))
+
+# PAY_2 to PAY_6: code 1 doesn't really show up in these months,
+# so I've grouped every delay together as "Late" (coded as 1).
+credit$PAY_2 <- ifelse(credit$PAY_2 >= 1, 1, credit$PAY_2)
+credit$PAY_3 <- ifelse(credit$PAY_3 >= 1, 1, credit$PAY_3)
+credit$PAY_4 <- ifelse(credit$PAY_4 >= 1, 1, credit$PAY_4)
+credit$PAY_5 <- ifelse(credit$PAY_5 >= 1, 1, credit$PAY_5)
+credit$PAY_6 <- ifelse(credit$PAY_6 >= 1, 1, credit$PAY_6)
+
+# Same levels and labels for all five months
+pay_levels <- c(-1, -2, 0, 1)
+pay_labels <- c("Paid on time", "Code -2", "Code 0", "Late")
+
+credit$PAY_2 <- factor(credit$PAY_2, levels = pay_levels, labels = pay_labels)
+credit$PAY_3 <- factor(credit$PAY_3, levels = pay_levels, labels = pay_labels)
+credit$PAY_4 <- factor(credit$PAY_4, levels = pay_levels, labels = pay_labels)
+credit$PAY_5 <- factor(credit$PAY_5, levels = pay_levels, labels = pay_labels)
+credit$PAY_6 <- factor(credit$PAY_6, levels = pay_levels, labels = pay_labels)
+
+# Check the new groups and make sure nothing has disappeared or turned into NA.
+table(credit$EDUCATION)
+table(credit$MARRIAGE)
+table(credit$PAY_0)
+table(credit$PAY_2)
+sum(is.na(credit))
+
+# Education is now 10,585 graduate school, 14,030 university, 4,917 high
+# school and 468 other/unknown. Marriage is 13,659 married, 15,964 single
+# and 377 other.
+# PAY_0 has 3,688 people 1 month late and 3,130 people 2+ months late.
+# No NAs, so every code ended up in a group.
+# I picked these groups just from how many people had each code, not from
+# who defaulted.
+
+
+###############################################################################
+# 8. CREATE TRAINING AND TEST SETS
+###############################################################################
+
+# Random 80/20 split: 24,000 customers for training and 6,000 for testing.
+# set.seed() means I get the same split every time I run this.
+# Sampling without replacement so nobody gets picked twice.
+# Everything (EDA, fitting, tuning) uses the training set and the test set
+# is left alone until I do the final comparison.
+set.seed(1)
+
+train_rows <- sample(1:nrow(credit), 24000, replace = FALSE)
+
+# train_rows has the training row numbers and the minus sign chooses
+# all the other rows for the test set.
+credit_train <- credit[train_rows, ]
+credit_test <- credit[-train_rows, ]
+
+# Check the sizes
+dim(credit_train)
+dim(credit_test)
+
+# Compare how many defaulted in each set
+table(credit_train$default)
+table(credit_test$default)
+
+prop.table(table(credit_train$default))
+prop.table(table(credit_test$default))
+
+# 24,000 training and 6,000 test customers, both with 24 columns
+# (23 predictors and the response).
+# 21.97% defaulted in the training set and 22.73% in the test set.
+# They're a bit different because the split is random, but both are close
+# to the 22.12% in the full data.

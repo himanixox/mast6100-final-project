@@ -42,3 +42,6 @@ then run `R/credit_default_analysis.R` from the top.
   value ranges and repeated rows.
 - Found some education/marriage codes that aren't explained, and that
   one-month-late (code 1) almost never appears in the earlier repayment months.
+- Turned sex, education, marriage and repayment status into factors.
+- Grouped the unexplained education and marriage codes and the long repayment delays.
+- Split the data 80/20 into training (24,000) and test (6,000) sets.
