@@ -92,23 +92,107 @@ Overall, none of the predictors separated the two groups on their own, as there 
 
 ## 4.1 Evaluation
 
-(to write)
+I compared all five models on the same 6,000 test customers. I fitted the models and chose their settings using the training data. Each model gave me a score for default, like an estimated probability. For the random forest, I estimated the probability of default using the proportion of trees that voted for default. I predicted default if the score was at or above the cutoff.
+
+Since most customers didn’t default, accuracy could look high even if a model missed a lot of defaults. I also used sensitivity to see what proportion of defaults each model caught and specificity to see what proportion of customers who didn’t default were correctly classified:
+
+$$
+\text{Sensitivity} = \frac{TP}{TP + FN}, \qquad \text{Specificity} = \frac{TN}{TN + FP}
+$$
+
+Here, $TP$ and $FN$ are the numbers of defaults caught and missed. $TN$ is the number of customers correctly classified as no default and $FP$ is the number of false positives.
+
+I used 0.5 as the main cutoff. The lectures pointed out that lowering the cutoff can identify more defaults and also give more false positives. I wanted to see how much difference this made, so I also tried the training default rate as a cutoff, which was around 0.22.
+
+I used ROC curves to compare the true positive rate (sensitivity) against the false positive rate ($1-\text{specificity}$) as the cutoff changes. The area under the curve (AUC) tells me how well the model ranks customers by default risk across cutoffs. An AUC of 0.5 is what I’d expect from random ranking. 1 would mean perfect ranking. For the baseline, I gave every test customer the training default rate. At 0.5, this predicts no default for everyone.
 
 ## 4.2 Logistic regression (GLM)
 
-(to write)
+I started with logistic regression because the outcome was binary and I wanted to be able to explain how each predictor was related to default. Let $p_i$ be the probability that customer $i$ defaults, given their predictor values $x_{i1},\ldots,x_{ik}$. I used a logit link to model the log odds of default:
+
+$$
+\log\left(\frac{p_i}{1 - p_i}\right) = \beta_0 + \beta_1 x_{i1} + \dots + \beta_k x_{ik}
+$$
+
+R represented the categorical predictors using 0/1 indicators. The reference groups were male, graduate school, married and paid on time. After coding the categories, the full model had 39 predictor columns and an intercept. It assumes that the log odds change linearly with each numerical predictor when the others are fixed and that customers’ outcomes are independent given their predictors.
+
+I fitted the full model to the 24,000 training customers using `glm()` with a binomial family. The coefficients were estimated by maximum likelihood. This means choosing the values of $\beta$ that make the observed outcomes most likely. If $y_i$ is 1 for default and 0 otherwise, the likelihood is:
+
+$$
+L(\beta) = \prod_{i=1}^{n} p_i^{\,y_i} (1 - p_i)^{1 - y_i}
+$$
+
+I started with all the predictors, then used `stepAIC()` with `direction = "both"` to look for a simpler model. It tries removing terms or adding them back one at a time, using
+
+$$
+\text{AIC} = -2 \log L(\hat\beta) + 2q
+$$
+
+where $q$ is the number of parameters. A better fit lowers the first term, while adding parameters increases the penalty.
+
+For a change of $c$ units in predictor $j$, the estimated odds ratio is $\exp(c\hat{\beta}_j)$, keeping the other predictors fixed. Values above 1 mean higher odds of default and values below 1 mean lower odds. For categorical predictors, the comparison is with the reference group. For a one-unit change or a category comparison, I calculated an approx 95% confidence interval on the log odds scale using $\hat{\beta}_j \pm 1.96\,\text{SE}(\hat{\beta}_j)$, then exponentiated both ends to get an interval for the odds ratio. These intervals treat the model selected by `stepAIC()` as fixed. I also used `hnp()` to check the residuals against a simulated envelope on a half-normal plot.
 
 ## 4.3 Linear discriminant analysis
 
-(to write)
+I used linear discriminant analysis (LDA) as another way to get a probability of default. LDA starts with how the predictors are distributed within each class and uses Bayes’ theorem to work out the posterior class probabilities (James et al., 2021):
+
+$$
+P(Y = k \mid X = x) = \frac{\pi_k f_k(x)}{\sum_{l} \pi_l f_l(x)}
+$$
+
+Here $\pi_k$ is the prior probability of class $k$ and $f_k(x)$ is the density of the predictors in that class. I fitted LDA with all 23 predictors using `lda()` from `MASS`. The prior probabilities came from the training set (around 0.78 for no default and 0.22 for default).
+
+LDA assumes that the predictors in each class have a multivariate normal distribution with their own mean $\mu_k$ and a common covariance matrix $\Sigma$. This gives a discriminant score that is linear in $x$:
+
+$$
+\delta_k(x) = x^{T} \Sigma^{-1} \mu_k - \tfrac{1}{2} \mu_k^{T} \Sigma^{-1} \mu_k + \log \pi_k
+$$
+
+The usual rule assigns a customer to the class with the larger score. In the case of two classes, this corresponds to a cutoff of 0.5 on the posterior probability. LDA and logistic regression both give linear log odds, although they estimate them in different ways. We can't assume normality here because some inputs are 0/1 indicators and the bill and payment amounts are quite skewed (as the boxplots showed).
 
 ## 4.4 Classification tree, bagging and random forest
 
-(to write)
+I used a classification tree to see what I could get from a set of simple rules. It starts off with all the training customers in one group and uses recursive binary splitting. Each split uses one predictor to divide a group in two. I fitted the tree using `tree()`, which grows the tree by choosing splits that give the biggest reduction in deviance. If $n_{mk}$ is the number of training customers in leaf $m$ from class $k$ and $\hat{p}_{mk}$ is their proportion in that leaf, the tree’s deviance is
+
+$$
+D = -2 \sum_{m} \sum_{k} n_{mk} \log \hat p_{mk}
+$$
+
+with zero-count terms contributing zero. The deviance is smaller when customers in a leaf mostly have the same outcome. A new customer follows the splits to a terminal node. I used the proportion of training customers who defaulted there as their estimated probability of default.
+
+A large tree can overfit, so I used cost-complexity pruning. This adds a penalty $\alpha|T|$ to the misclassification count for a subtree $T$, where $|T|$ is the number of terminal nodes. I used `cv.tree()` with `prune.misclass` to compare tree sizes by 10-fold cross-validation. The trees with two and four leaves have the same CV error, so I kept the two leaf one for simplicity.
+
+A single tree can change a lot if the training data changes. Bagging reduces this variation by growing trees on bootstrap samples, which are drawn from the training set with replacement. I used `randomForest()` to grow 500 trees for bagging and 500 for the random forest. Bagging considered all 23 predictors at each split (`mtry = 23`). The random forest picked a new random subset of five predictors at each split (`mtry = 5`), as it's close to $\sqrt{23}$. This helps make the trees different to each other.
+
+For customer $i$, I used the fraction of trees voting for default as the default score, where $B = 500$ is the number of trees:
+
+$$
+\hat p_i = \frac{1}{B} \sum_{b=1}^{B} I\big(\text{tree } b \text{ predicts default for customer } i\big)
+$$
+
+I compared bagging and the random forest using out-of-bag (OOB) error. A bootstrap sample leaves out around a third of the training customers. So for each customer, the OOB prediction uses votes only from trees that left them out. I took the random forest to use for the test set comparison because it had the lower OOB error. I also looked at how much OOB accuracy dropped when a predictor was shuffled as well as how much splits on each predictor reduced Gini impurity.
 
 ## 4.5 Neural network
 
-(to write)
+I tried a neural network to see whether its extra flexibility helped it pick up patterns the other models missed. I used `model.matrix()` to make 40 numerical input columns. I kept 20% of the training set for validation and used the leftover 19,200 customers to fit the network. I worked out the means and standard deviations for scaling from those 19,200 customers and then used the same values for the validation and test sets.
+
+I used two hidden layers, with 32 units in the first layer and 16 in the second layer. Each unit takes a weighted sum of its inputs and adds a bias. If $z$ is the result, the hidden units apply ReLU, $\max(0,z)$, which sets negative values to zero. The single output unit uses the sigmoid function:
+
+$$
+\sigma(z) = \frac{1}{1 + e^{-z}}
+$$
+
+This gives the estimated probability of default. With no hidden layers, a single sigmoid output would have the same form as logistic regression. My network had 1,857 weights and biases, compared with 31 coefficients in my logistic regression model.
+
+I used binary cross-entropy because the outcome is 0 or 1. For customer $i$, with outcome $y_i$ and predicted probability $\hat{p}_i$, the loss is
+
+$$
+-\big[\,y_i \log \hat p_i + (1 - y_i) \log (1 - \hat p_i)\,\big]
+$$
+
+This is the negative log of the Bernoulli likelihood contribution for that customer. Back-propagation worked out the gradients. RMSprop used them to update the weights and biases in batches of 128. I used dropout to stop the network relying too much on one particular unit.
+
+I fitted the network in R using `keras3`, trained it for 30 epochs and checked the validation loss after each one. I used `set_random_seed(1)` to make the fit easier to reproduce.
 
 # 5. Results
 
@@ -143,5 +227,7 @@ knitr::kable(table_05,
 (to write)
 
 # References
+
+James, G., Witten, D., Hastie, T. and Tibshirani, R. (2021). *An Introduction to Statistical Learning with Applications in R* (2nd edn). Springer.
 
 Yeh, I. (2009). Default of Credit Card Clients [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C55S3H
