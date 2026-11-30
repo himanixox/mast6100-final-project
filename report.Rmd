@@ -196,7 +196,68 @@ I fitted the network in R using `keras3`, trained it for 30 epochs and checked t
 
 # 5. Results
 
-(to write)
+## 5.1 Logistic regression
+
+When I added all 23 predictors, the deviance fell from 25,271 for the intercept-only model to 20,787. The AIC was 20,867. The six bill coefficients had a mix of positive and negative signs and no individual coefficient was significant at the 5% level in the full model. That fits with what I saw in the EDA. The bills were very correlated, which makes it hard to separate the association for one month from the others.
+
+`stepAIC()` dropped four bill amounts (`BILL_AMT1`, `BILL_AMT2`, `BILL_AMT4` and `BILL_AMT5`), two payment amounts (`PAY_AMT3` and `PAY_AMT4`) and August’s repayment status (`PAY_2`). The deviance went up just a bit to 20,794 and the AIC fell to 20,856. So the smaller model fit almost as well with less predictors. The p-value for `BILL_AMT3` fell below 0.05 after multiple other bills were removed. I need to be a bit wary since the monthly bills share a lot of the same information.
+
+Table 2 shows the odds ratios from my chosen model. Each comparison keeps the other predictors fixed.
+
+| Predictor (comparison) | Odds ratio | 95% CI |
+|---|---|---|
+| September: 2+ months late (vs paid on time) | 4.99 | 4.31 to 5.78 |
+| September: 1 month late (vs paid on time) | 1.48 | 1.30 to 1.69 |
+| September: code 0 (vs paid on time) | 0.54 | 0.47 to 0.61 |
+| September: code −2 (vs paid on time) | 0.69 | 0.57 to 0.83 |
+| July: late (vs paid on time) | 1.70 | 1.44 to 2.01 |
+| June: late (vs paid on time) | 1.29 | 1.07 to 1.57 |
+| May: late (vs paid on time) | 1.44 | 1.17 to 1.76 |
+| April: late (vs paid on time) | 1.20 | 1.00 to 1.45 |
+| Credit limit (per NT$100,000) | 0.82 | 0.79 to 0.86 |
+| September payment (per NT$10,000) | 0.88 | 0.84 to 0.93 |
+| August payment (per NT$10,000) | 0.91 | 0.87 to 0.95 |
+| July bill (per NT$10,000) | 1.03 | 1.02 to 1.05 |
+| Age (per year) | 1.005 | 1.001 to 1.009 |
+| Female (vs male) | 0.87 | 0.81 to 0.93 |
+| Single (vs married) | 0.87 | 0.80 to 0.94 |
+| University (vs graduate school) | 0.99 | 0.92 to 1.08 |
+| High school (vs graduate school) | 0.94 | 0.84 to 1.05 |
+| Education other/unknown (vs graduate school) | 0.31 | 0.20 to 0.48 |
+
+Table: Table 2. Odds ratios and approx 95% confidence intervals from my chosen logistic regression model.
+
+September repayment status shows a more obvious difference. Customers who were two or more months late had about five times the odds of default of customers who paid on time. The odds ratios for late payments in the earlier months were smaller. April’s interval just includes 1 before rounding, so there’s less evidence of an association for that month.
+
+A credit limit that was NT$100,000 higher was associated with about 18% lower odds of default. An extra NT$10,000 paid in September was associated with about 12% lower odds. Women had lower estimated odds than men and single customers had lower estimated odds than married customers. There was little association with age. Customers with codes −2 or 0 in September also had lower odds than those who paid on time. There's a similar kind of pattern in the EDA, although it's hard to say the reason, as the codes weren't explained in the dataset's description.
+
+The intervals for university and high school both included 1, so the differences from the graduate school group weren't as clear after I included the other predictors. The other/unknown group had lower estimated odds but since it's a smaller group containing unexplained codes, I didn't consider it too much for my analysis.
+
+These are associations. E.g., a higher limit could possibly reflect the bank’s own judgement of how risky they deem a customer. The p-values and confidence intervals also treat the model chosen by `stepAIC()` as fixed, so they may understate the uncertainty. In the half-normal plot, most points lay in the simulated envelope, with some of the larger residuals above it.
+
+## 5.2 Linear discriminant analysis
+
+Some of the patterns I saw in logistic regression came up in LDA too. Being two or more months late in September added about 2.10 to the LD1 score compared with paying on time, holding the other predictors fixed. Late payments tended to push that score up. Higher credit limits, several of the payment amounts, being female as well as being single moved it down in this fit. The bill coefficients had mixed signs again.
+
+There was a lot of overlap between the two groups in the LDA score plot. On the training set, LDA caught 37.44% of the defaults and correctly classified 94.69% of customers who didn’t default.
+
+## 5.3 Classification tree and random forest
+
+The first tree had four terminal nodes and used `PAY_0`, `PAY_2` and `PAY_AMT2`. All three leaves on the left predicted no default. The trees with four and two leaves both made 4,301 cross-validation errors, so I kept the smaller two-leaf one. At 0.5, its rule was to predict default if a customer was two or more months late in September. I preferred this rule because it was easier to explain, although it only caught around a third of the defaults in the training set.
+
+The OOB error was 18.40% for bagging and 18.16% for the random forest. I used the forest for the test comparison because it had the lower error. Both missed about 63% of the defaults in their OOB predictions. In Figure 3, September repayment status (`PAY_0`) was ahead of the other predictors on both importance measures. Sex, education and marital status ranked the lowest when importance was measured by shuffling each predictor.
+
+```{r rf-importance, out.width = "85%", fig.cap = "Figure 3: Variable importance for the random forest."}
+knitr::include_graphics("figures/rf_importance.png")
+```
+
+## 5.4 Neural network
+
+Validation loss went from 0.452 after the first epoch to 0.423 after epoch 30. Most of that drop happened in the first 10 epochs. The loss then levelled off. It didn't go back up, so there was no obvious sign of overfitting and 30 epochs was an okay choice. By the last epoch, validation accuracy was 82.52% and training accuracy was 81.78%. I think one reason for the gap could be that dropout was on during training and switched off for validation.
+
+## 5.5 Comparison on the test set
+
+Table 3 shows how the five models did on the same 6,000 test customers at the 0.5 cutoff.
 
 ```{r comparison-table}
 comparison_05 <- read.csv("results/test_comparison_0.5.csv", row.names = 1)
@@ -215,8 +276,43 @@ rownames(table_05) <- c("Logistic", "LDA", "Tree", "Forest", "Network", "Baselin
 knitr::kable(table_05,
              col.names = c("Acc (%)", "Sens (%)", "Spec (%)", "AUC",
                            "Caught", "Missed", "FP"),
-             caption = "Table 2: Test set results with a 0.5 cutoff. Sens = sensitivity, Spec = specificity, Caught/Missed = defaults caught/missed, FP = false positives.")
+             caption = "Table 3: Test set results with a 0.5 cutoff. Sens = sensitivity, Spec = specificity, Caught/Missed = defaults caught/missed, FP = false positives.")
 ```
+
+All five models got about 82% of the predictions right, around four to five percentage points above the baseline of 77.27%. They still missed most of the defaults. Out of 1,364 customers who defaulted, the models caught between 438 and 509. Sensitivity was around 32%-37%, while specificity was around 95%-96%.
+
+The neural network had the highest AUC (0.7679) which is slightly higher than logistic regression (0.7615), LDA (0.7605) and the random forest (0.7591). The gap between the network and logistic regression was 0.0064. Their ROC curves stay very close together in Figure 4. At the 0.5 cutoff, logistic regression caught 476 defaults and gave 207 false positives. The network caught 450 and gave 179 false positives.
+
+The tree had the lowest AUC of 0.6406. As it had only two leaves, it could give customers only two different scores. This meant that a lot of customers ended up equal in the risk ranking.
+
+```{r roc-plot, out.width = "95%", fig.cap = "Figure 4: ROC curves for all five models on the test set."}
+knitr::include_graphics("figures/roc_curves.png")
+```
+
+Table 4 shows what happened when I lowered the cutoff to the training default rate (0.22).
+
+```{r comparison-table-low}
+comparison_low <- read.csv("results/test_comparison_0.22.csv", row.names = 1)
+
+table_low <- data.frame(
+  Accuracy = round(100 * comparison_low$Accuracy, 1),
+  Sensitivity = round(100 * comparison_low$Sensitivity, 1),
+  Specificity = round(100 * comparison_low$Specificity, 1),
+  Caught = comparison_low$Defaults_caught,
+  Missed = comparison_low$Defaults_missed,
+  FP = comparison_low$False_alarms
+)
+rownames(table_low) <- c("Logistic", "LDA", "Tree", "Forest", "Network")
+
+knitr::kable(table_low,
+             col.names = c("Acc (%)", "Sens (%)", "Spec (%)",
+                           "Caught", "Missed", "FP"),
+             caption = "Table 4: Test set results with a 0.22 cutoff (the training default rate).")
+```
+
+At the lower cutoff, logistic regression caught 775 defaults, which is up from 476. Its false positives went up from 207 to 788 though. The neural network caught 833 defaults with 983 false positives, so it picked up more defaults than logistic regression at this cutoff. The random forest caught the most defaults (890) and also gave the most false positives (1,295).
+
+For four of the five models, the extra false positives outnumbered the extra defaults caught, so accuracy fell. The tree’s predictions stayed the same. Its two leaves had default rates of about 16% and 69% and both cutoffs fell between those two default rates. Determining which cutoff I would use would depend on the cost of missing a default compared with wrongly flagging a customer. However, those costs weren’t available in the dataset or description.
 
 # 6. Discussion and limitations
 

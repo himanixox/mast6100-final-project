@@ -83,6 +83,8 @@ then run `R/credit_default_analysis.R` from the top.
 - Set up a Word template so the report uses Times New Roman font
 - Fixed up the tables so they look clear and readable in Word
 - Wrote the EDA section with the repayment status bar chart and the credit limit boxplot.
-- Wrote the methods section with the maths for each model (logit and likelihood,
-  AIC, LDA discriminant function, tree deviance and pruning, random forest votes
+- Wrote the methods section for each model (logit and likelihood, AIC, 
+  LDA discriminant function, tree deviance and pruning, random forest
   and the neural network's ReLU, sigmoid and cross-entropy loss).
+- Wrote the results section: odds ratio table with CIs for 
+  the GLM, the other models, both comparison tables and the ROC curves.
