@@ -596,3 +596,111 @@ mean(lda_train_pred$class == credit_train$default)
 # still missed 3,298. It correctly found 17,734 of the 18,728
 # customers who didn't default (94.69% specificity).
 # I'll use the test set later to see how well this holds up.
+
+
+###############################################################################
+# 18. CLASSIFICATION TREE
+###############################################################################
+
+# I copied the training data and made default a factor in the copy.
+# This tells tree() and randomForest() to treat 0 and 1 as classes.
+credit_train_f <- credit_train
+credit_train_f$default <- factor(credit_train_f$default, levels = c(0, 1))
+
+# The tree splits customers into two groups at a time, using one
+# predictor for each split. This is recursive binary splitting.
+# It chooses splits that reduce deviance, so the groups are less mixed.
+# Each final group predicts whichever class is most common in it.
+library(tree)
+
+tree_fit <- tree(default ~ ., data = credit_train_f)
+
+summary(tree_fit)
+# The first tree had 4 terminal nodes and used PAY_0, PAY_2 and PAY_AMT2.
+# It got 4,301 of the 24,000 training predictions wrong (17.92%).
+# The three leaves on the left all predict 0. Those extra splits make
+# the groups less mixed but they still give the same predicted class.
+
+# pretty = 0 puts the full category names on the plot.
+plot(tree_fit)
+text(tree_fit, pretty = 0)
+
+# I used cost-complexity pruning to try smaller versions of the tree.
+# I used 10-fold cross-validation on the training set to see how far
+# to prune it. With prune.misclass, dev counts the wrong predictions
+# across the folds. Size is the number of terminal nodes.
+set.seed(1)
+tree_cv <- cv.tree(tree_fit, FUN = prune.misclass)
+
+tree_cv
+# The trees with 4 and 2 leaves both made 4,301 CV errors.
+# The tree with just one leaf made 5,272.
+
+plot(tree_cv$size, tree_cv$dev, type = "b",
+     xlab = "Number of terminal nodes", ylab = "CV errors")
+
+# I went with 2 leaves because it did just as well as 4 leaves on CV error.
+tree_pruned <- prune.misclass(tree_fit, best = 2)
+
+summary(tree_pruned)
+# The training error stayed at 17.92%. The pruned tree only uses PAY_0.
+
+plot(tree_pruned)
+text(tree_pruned, pretty = 0)
+# The rule is to predict default if the customer was at least two
+# months late in September. Everyone else is predicted as no default.
+# About 69% of the customers in that late group did default, which
+# matches what I saw in the EDA. It's easy to explain, but it
+# only found around a third of the actual defaults in the training set.
+
+
+###############################################################################
+# 19. BAGGING AND RANDOM FOREST
+###############################################################################
+
+# One tree can change quite a bit if the training data changes.
+# Bagging fits lots of trees on bootstrap samples and takes a majority
+# vote. Combining the trees makes the predictions less variable.
+#
+# With bagging, all 23 predictors can be considered at each split.
+# In a random forest, each split gets a fresh random set of predictors
+# to choose from. That makes the trees less similar to each other.
+# I went with mtry = 5 because it's close to the square root of 23.
+#
+# I compared the two using out-of-bag (OOB) error. Each bootstrap
+# sample leaves out roughly a third of the training customers.
+# For each customer, I only count votes from the trees that left them
+# out. The OOB error tells me how often those votes get the class wrong.
+library(randomForest)
+
+set.seed(1)
+bag_fit <- randomForest(default ~ ., data = credit_train_f,
+                        mtry = 23, importance = TRUE)
+
+bag_fit
+
+set.seed(1)
+rf_fit <- randomForest(default ~ ., data = credit_train_f,
+                       mtry = 5, importance = TRUE)
+
+rf_fit
+# Bagging had an OOB error of 18.40% and the random forest had 18.16%.
+# I went with the forest because its error was lower although the gap
+# was only 0.24 percentage points.
+# Both models got about 6% of the non-defaults wrong, but missed around
+# 63% of the defaults.
+
+# MeanDecreaseAccuracy shows how much OOB accuracy changes when R
+# shuffles one predictor at a time. R averages the changes across
+# the trees and scales them by default.
+# MeanDecreaseGini adds up how much the splits on a predictor reduce
+# Gini impurity in each tree, then averages that across the trees.
+importance(rf_fit)
+
+varImpPlot(rf_fit, main = "Random forest variable importance")
+# September repayment status (PAY_0) came out highest on both.
+# When R shuffled the predictors, multiple bill amounts and earlier
+# repayment months ranked quite high. Sex, education and marital
+# status were the lowest on that same measure.
+# Age ranked quite high on the Gini measure, even though the age
+# boxplots looked similar for both groups.

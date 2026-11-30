@@ -56,3 +56,6 @@ then run `R/credit_default_analysis.R` from the top.
 - Fitted LDA as an alternative to the logistic regression.
 - The LDA coefficients mostly agree with the logistic regression,
   but the score plot shows a lot of overlap between the two groups.
+- Fitted a classification tree and pruned it with cross-validation.
+- Fitted bagging and a random forest and compared them with OOB error
+  (The random forest was slightly better).
