@@ -15,7 +15,7 @@ knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
 
 # 1. Introduction
 
-I’ve managed my own investments for a few years, which got me interested in how people use data to judge financial risk. For this project, I wanted to look at that from a bank’s POV. The credit card default dataset stood out to me because I could use real repayment records to see how much a customer’s history tells us about whether they’ll default the following month.
+I’ve managed my own investments since I was 17, which got me interested in how people use data to judge and asses financial risk. For this project, I wanted to look at this from a bank’s POV. I used six months of real credit card records from a dataset to see if recent late payments and credit limits could help predict default the following month.
 
 I used data on 30,000 customers from a bank in Taiwan. This dataset has real data with 23 predictors, including six months of repayment history.
 
