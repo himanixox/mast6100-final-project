@@ -89,3 +89,21 @@ then run `R/credit_default_analysis.R` from the top.
 - Wrote the results section: odds ratio table with CIs for 
   the GLM, the other models, both comparison tables and the ROC curves.
 - Wrote the discussion/limitations and conclusion sections, so my draft of the report is done!!
+
+## Extra notes
+
+My lecturer shared a commit message format (Task / Changes / Testing / Issues / Resolution) on 1st 
+December, after most of the coding was done. 
+My earlier commits have short messages, so I've written up the testing and problems
+from those days here. Commits from 1st December onwards use that format.
+
+| Stage | Testing | Issues | Resolution |
+|---|---|---|---|
+| Data checks | Ran each check and compared my output with the UCI description | Some education, marriage and repayment codes weren't explained | Grouped them when preparing the variables |
+| Preparing variables | Checked the new group counts and that `sum(is.na(credit))` was 0 |
+| Logistic regression | Checked `stepAIC` output, odds ratios and the half-normal plot | Bill amounts had unstable coefficients | Explained it with the EDA correlations and using `stepAIC` removed most of them |
+| Classification tree | Ran `cv.tree` and checked the CV errors | Trees with 4 and 2 leaves performed on an equal level and `which.min()` picked 4 | Decided to prune to 2 leaves manually and create a plot, since it was predicting the same |
+| Random forest | Compared bagging and random forest OOB error | Ran the tree section first |
+| Neural network | Checked the training curves for overfitting | keras failed at first because TensorFlow doesn't support Python 3.13 | Used Python 3.11 instead so it would run |
+| Test comparison | Checked both tables and the ROC plot | `predict()` failed for LDA after restarting R | So I reloaded `MASS` with `library(MASS)` |
+| Report | Knitted to Word and checked the layout and page count | Found that my tables were not clear, flextable wouldn't install and my report was 4 pages too long | Used shorter table names with `kable` and Used a Word template with smaller fonts and margins to get it to 10 pages |
