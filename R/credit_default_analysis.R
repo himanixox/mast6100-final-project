@@ -546,6 +546,41 @@ hnp(logistic_selected)
 
 
 ###############################################################################
+# 16b. CHECKING FOR INTERACTION AND NON-LINEAR EFFECTS
+###############################################################################
+
+# The model I chose only has main effects, so it assumes each predictor works
+# the same way whatever the others are. It also assumes that age and 
+# credit limit have a linear effect on the log odds.
+# I check this by adding:
+# - an interaction between September repayment status and credit limit to
+#   see if being late matters more for people with lower limits.
+# - squared terms for age and credit limit.
+# - update() adds these terms to the model I have already chosen.
+logistic_check <- update(logistic_selected,
+                         . ~ . + PAY_0:LIMIT_BAL + I(AGE^2) + I(LIMIT_BAL^2))
+
+summary(logistic_check)
+
+# Compare the AIC of the two models (remember lower is better)
+AIC(logistic_selected)
+AIC(logistic_check)
+# Adding the interaction and squared terms made the AIC fall from 20,856 to
+# 20,755. The deviance also went down from 20,794 to 20,681, so the fit is
+# better even after accounting for the 6 extra parameters.
+# I(AGE^2) wasn't significant (p = 0.26), so didn't give evidence of a curved 
+# relationship.
+# I(LIMIT_BAL^2) was significant and positive. However, higher limit is still 
+# linked with lower odds of default, but the decrease gets less as the limit goes up.
+# The PAY_0:LIMIT_BAL interactions were significant too. 
+# For customers who were more than two months late, the log odds ratio
+# compared with paying on time was about 4 times those of customers who paid on time
+# at a NT$50,000 limit and about 5.8 at NT$200,000.
+# However, a con is that the odds ratios for PAY_0 and LIMIT_BAL would not depend
+# each other, making the model's results harder to explain.
+
+
+###############################################################################
 # 17. LINEAR DISCRIMINANT ANALYSIS (LDA)
 ###############################################################################
 
@@ -943,6 +978,21 @@ round(comparison_low, 4)
 # Which cutoff I'd choose depends on how costly it is to miss a default
 # or wrongly flag someone. Because I don't have those costs in this dataset, I
 # can't say for sure.
+
+# Checking if the logistic model with the interaction and squared
+# terms (section 16b) predicts better on the test set:
+logistic_check_prob <- predict(logistic_check, newdata = credit_test,
+                               type = "response")
+
+round(test_results(logistic_check_prob, 0.5), 4)
+round(test_results(logistic_check_prob, threshold_low), 4)
+# The model with the interaction and squared terms had a test AUC of 0.7654,
+# compared with 0.7615 for my main effects model and 0.7679 for the neural network.
+# At 0.5 cutoff it caught 486 defaults (vs 476) with 212 false positives (vs 207)
+# and at 0.22 cutoff it caught 805 (vs 775) with 855 false positives (vs 788).
+# It predicted only a little bit better (the difference is still small).
+# I've kept the main effects model in the comparison tables because its 
+# odds ratios are easier to explain.
 
 write.csv(round(comparison_05, 4), "results/test_comparison_0.5.csv")
 write.csv(round(comparison_low, 4), "results/test_comparison_0.22.csv")

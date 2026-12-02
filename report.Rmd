@@ -15,23 +15,23 @@ knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
 
 # 1. Introduction
 
-I’ve managed my own investments since I was 17, which got me interested in how people use data to judge and asses financial risk. For this project, I wanted to look at this from a bank’s POV. I used six months of real credit card records from a dataset to see if recent late payments and credit limits could help predict default the following month.
+I’ve managed my own investments since I was 17, which got me interested in how people use data to judge and asses financial risk. For this project, I wanted to look at this from a bank’s POV. I used six months of real credit card records from a dataset to see what a customer’s repayment history and account details could tell me about whether they would default in the following month.
 
-I used data on 30,000 customers from a bank in Taiwan. This dataset has real data with 23 predictors, including six months of repayment history.
+I used data on 30,000 customers from a bank in Taiwan. This dataset has real data with 23 predictors and has six months of repayment history.
 
 My research question is:
 
 > *Can we predict whether a credit card customer will default on their next payment, and do more flexible models (a classification tree, random forest and neural network) actually do better than logistic regression and LDA?*
 
-I used logistic regression as the baseline because it's a GLM, so I can interpret its coefficients as odds ratios with confidence intervals. The neural network’s hidden layers and non-linear activation functions make it more flexible, so it can pick up more complicated patterns in the data. The weights across those layers work together to make a prediction, which makes it harder to explain what one weight alone is doing.
+I used logistic regression as my main point of comparison because it's a GLM and I can explain its coefficients using odds ratios and confidence intervals. I included LDA as another classification method. The tree gives a simple set of rules, while the random forest and neural network let me see if more flexible models improve prediction.
 
-Section 2 talks about the data and how I prepared it. Section 3 talks about the exploratory data analysis. Section 4 explains how each model works and how I fitted and evaluated each of them. Section 5 presents and displays the results, Section 6 discusses the limitations, and Section 7 gives my conclusion.
+Section 2 talks about the data and how I prepared it. Section 3 talks about the exploratory data analysis. Section 4 explains how each model works and how I fitted and evaluated each of them. Section 5 presents and displays my results, Section 6 discusses the limitations and Section 7 has my conclusion.
 
 # 2. Data
 
 ## 2.1 Source
 
-I used the Default of Credit Card Clients dataset from the UCI Machine Learning Repository (Yeh, 2009). I downloaded the CSV file, saved it in the `data` folder of my repository without changing it, and imported it into R using `read.csv()`. It contains records for 30,000 credit card customers in Taiwan. I used 23 predictors, including age, credit limit and six months of account history. This history covers April to September 2005 and includes repayment status, bill amounts and payments made. I wanted to predict whether each customer would default the following month. In the dataset, 1 means default and 0 means no default.
+I used the *Default of Credit Card Clients* dataset from the UCI Machine Learning Repository (Yeh, 2009). I downloaded the CSV file, saved it in the `data` folder of my repository and imported it into R using `read.csv()`. It contains records for 30,000 credit card customers in Taiwan. I used 23 predictors (including age, credit limit and six months of account history). It spans from April to September 2005 and includes repayment status, bill amounts and payments made. I wanted to predict whether each customer would default the following month. In the dataset, 1 means default and 0 means no default.
 
 | Variable | Description | Type |
 |---|---|---|
@@ -49,19 +49,21 @@ Table: Table 1: Variables in the dataset.
 
 ## 2.2 Data quality and preparation
 
-I found no missing values, so I didn't need to fill in any gaps. In total, 6,636 customers (22.12%) defaulted. This means that predicting "no default" for everyone would already get 77.88% right, so I couldn't rely on accuracy alone to judge the models.
+I found no missing values. In total, 6,636 customers (22.12%) defaulted. This means that predicting "no default" for everyone would already get 77.88% right, so I couldn't rely on just accuracy to judge the models.
 
-I removed the customer ID because it was only used to identify each record. I treated sex, education and marital status as categorical variables. The dataset description didn't explain education codes 0, 5 and 6, and code 4 ("other") only had 123 customers, so I grouped all of these under "Other/unknown". I put marital status code 0 in with "Other" for the same reason.
+I removed customer ID because it was only used to identify each record. I defined sex, education and marital status as categorical variables. The dataset description didn't explain education codes 0, 5 and 6. Also, code 4 ("other") only had 123 customers, so I grouped all of these under "Other/unknown". I put the unexplained marital status code 0 in with "Other" too.
 
-The repayment status columns use −1 for paid on time and 1 to 8 for the number of months late, but codes −2 and 0 also appear and aren't explained. Since these are codes rather than measurements, I treated repayment status as categorical. I looked at how often each code appeared before deciding which ones to group. In September there were 3,688 one month delays, so I kept those separate from delays of two months or more. One month delays almost disappeared in the earlier months (28 in August and none at all in May or April), which suggests those months were recorded differently, so I combined all delays into one "Late" group for those months. I chose these groups only from how often each code appeared, not from who defaulted, so the test set didn't affect them.
+The repayment status columns use −1 for paid on time and 1 to 8 for the no. of months late, but codes −2 and 0 also show up and aren't explained. Because these are codes and not measurements, I treated repayment status as a categorical variable. I looked at how often each code appeared before deciding which ones to group. In September there were 3,688 one month delays, so I kept those separate from delays of two months or more. One month delays almost disappeared in the earlier months (28 in August and none at all in May or April), which told me that those months were recorded differently, so I combined all delays into one "Late" group for those months. I chose these groups from how often each code appeared, not from who defaulted. This is to ensure the test set didn't affect them.
 
-I kept the negative bill amounts and unusually large payments because I didn't find any clear reason to treat them as errors. A negative bill can happen if a customer overpaid. I also found 35 rows that were identical to another row apart from ID. Different customers can easily have the same values (for example no bills and no payments), so I kept them.
+I kept the negative bill amounts and unusually large payments because I didn't find any reason that they were errors, (a negative bill can happen if a customer overpaid). I also found 35 rows that were identical to another row apart from ID. This is explainable as it's possible for different customers to have the same values (for example no bills and no payments), so I kept them.
 
-I randomly split the data into a training set of 24,000 customers and a test set of 6,000. This was an 80/20 split and I set the random seed to 1 so I could reproduce it. The default rate was 21.97% in the training set and 22.73% in the test set. I used the training set to explore the data, fit the models and choose their settings. I kept the test set separate until the end and used it for the final comparison.
+I randomly split the data into a training set of 24,000 customers and a test set of 6,000. This was an 80/20 split and I set the random seed to 1 so I could reproduce it. The default rate was 21.97% in the training set and 22.73% in the test set. I used the training set to explore the data and fit the models. I kept the test set separate until the end and used it for the final comparison.
+
+All the results in this report come from R/credit_default_analysis.R in my repository. The tables and figures are saved in the results and figures folders and the odds ratios in Table 2 come from section 15 of my script.
 
 ## 2.3 Limitations
 
-The dataset fits the brief, as it's got more than 1,000 observations, 10 predictors and no missing data. Because it's binary, it suits a classification problem.
+The dataset fits the brief, as it's got more than 1,000 observations, 10 predictors and no missing data. The binary outcomes makes it suited for a classification model.
 
 It does have some limitations. The data came from only one bank in Taiwan in 2005 and repayment behaviour and lending can change over time and in different countries. The codes not explained in the dataset's description make some results harder to interpret. It also doesn't include things like income or employment, which would probably help predict default. Lastly, it includes sex, age and marital status. These are useful for seeing how default relates to customer characteristics, but using them in real lending decisions wouldn't be fair, so I've also kept that in mind when interpreting the models.
 
@@ -69,30 +71,30 @@ It does have some limitations. The data came from only one bank in Taiwan in 200
 
 I used the training set for this part and kept the test set for the final model comparison.
 
-The biggest differences I found were in repayment status. Figure 1 shows the September results. About 13–17% of customers who paid on time or had codes −2 or 0 went on to default. The rate went up to 33.49% for customers who were one month late and 69.37% for those who were two or more months late. That last group was the only one where more customers defaulted than didn't. I saw a same kind of pattern show up in August, where 55.53% of late customers defaulted, compared with around 16–18% in the other groups.
+The biggest differences I found were in repayment status. Figure 1 shows the September results. Around 13–17% of customers who paid on time or had codes −2 or 0 ended up defaulting. The rate went up to 33.49% for customers who were one month late and 69.37% for those who were two or more months late. That last group was the only one where more customers defaulted than didn't default. This was similar in August, where 55.53% of late customers defaulted, compared with around 16–18% in the other groups.
 
 
 ```{r pay0-plot, out.width = "70%", fig.cap = "Figure 1: September repayment status by default outcome (training data)."}
 knitr::include_graphics("figures/pay0_by_default.png")
 ```
 
-From Figure 2, we can see that customers who defaulted tended to have lower credit limits. Their median was NT$90,000, compared with NT$150,000 for customers who didn’t default. The boxes still overlapped quite a bit, so customers with similar limits could have different outcomes. Customers who defaulted also paid less in September. Their median payment was NT$1,616 compared with NT$2,483 and at least a quarter of them paid nothing that month. The age distributions looked similar as both groups had a median of 34.
+From Figure 2, we can see that customers who defaulted tended to have lower credit limits. Their median was NT$90,000, compared with NT$150,000 for customers who didn’t default. The boxes still overlapped a lot, so customers with similar limits could have different outcomes. Customers who defaulted also paid less in September. Their median payment was NT$1,616 compared with NT$2,483 and at least a quarter of them paid nothing that month. The age distributions looked similar as both groups had a median of 34.
 
 ```{r limit-plot, out.width = "65%", fig.cap = "Figure 2: Credit limit by default outcome (training data)."}
 knitr::include_graphics("figures/limit_by_default.png")
 ```
 
-There were smaller differences between the demographic groups. The default rate was 24.04% for men and 20.62% for women. It also rose from 19.34% in the graduate school group to 24.96% in the high school group.
+There was little difference between the demographic groups. The default rate was 24.04% for men and 20.62% for women. It also rose from 19.34% in the graduate school group to 24.96% in the high school group.
 
 I also looked at the correlations between the numerical predictors. The six monthly bill amounts had correlations from 0.80 to 0.95, so they stood out the most. Customers with a high bill in one month tended to have high bills in other months too. The payment amounts were less correlated (0.13 to 0.30). I expected the bill amounts individual coefficients in the logistic regression to be unstable and hard to interpret.
 
-Overall, none of the predictors separated the two groups on their own, as there was still quite a bit of overlap between the groups. So, I fitted models that used all 23 predictors together.
+Overall, none of the predictors separated the two groups on their own, as there was still a lot of overlap between the groups. So, I fitted models that used all 23 predictors together.
 
 # 4. Methods
 
 ## 4.1 Evaluation
 
-I compared all five models on the same 6,000 test customers. I fitted the models and chose their settings using the training data. Each model gave me a score for default, like an estimated probability. For the random forest, I estimated the probability of default using the proportion of trees that voted for default. I predicted default if the score was at or above the cutoff.
+I compared all five models on the same 6,000 test customers. I fitted the models using the training data. Each model gave me a score for default, like an estimated probability. For the random forest, I estimated the probability of default using the proportion of trees that voted for default. I predicted default if the score was at or above the cutoff.
 
 Since most customers didn’t default, accuracy could look high even if a model missed a lot of defaults. I also used sensitivity to see what proportion of defaults each model caught and specificity to see what proportion of customers who didn’t default were correctly classified:
 
@@ -142,7 +144,7 @@ $$
 
 Here $\pi_k$ is the prior probability of class $k$ and $f_k(x)$ is the density of the predictors in that class. I fitted LDA with all 23 predictors using `lda()` from `MASS`. The prior probabilities came from the training set (around 0.78 for no default and 0.22 for default).
 
-LDA assumes that the predictors in each class have a multivariate normal distribution with their own mean $\mu_k$ and a common covariance matrix $\Sigma$. This gives a discriminant score that is linear in $x$:
+LDA assumes that the predictors in each class have a multivariate normal distribution with their own mean $\mu_k$ and a covariance matrix $\Sigma$. These are estimated from the training data: $\pi_k$ is the class proportion, $\mu_k$ the class sample mean and $\Sigma$ the combined covariance matrix. This gives a discriminant score that is linear in $x$:
 
 $$
 \delta_k(x) = x^{T} \Sigma^{-1} \mu_k - \tfrac{1}{2} \mu_k^{T} \Sigma^{-1} \mu_k + \log \pi_k
@@ -159,6 +161,7 @@ D = -2 \sum_{m} \sum_{k} n_{mk} \log \hat p_{mk}
 $$
 
 with zero-count terms contributing zero. The deviance is smaller when customers in a leaf mostly have the same outcome. A new customer follows the splits to a terminal node. I used the proportion of training customers who defaulted there as their estimated probability of default.
+Trees are nonparametric, so they don't make explicit assumptions about the functional form of the relationship and can fit a non-linear boundary.
 
 A large tree can overfit, so I used cost-complexity pruning. This adds a penalty $\alpha|T|$ to the misclassification count for a subtree $T$, where $|T|$ is the number of terminal nodes. I used `cv.tree()` with `prune.misclass` to compare tree sizes by 10-fold cross-validation. The trees with two and four leaves have the same CV error, so I kept the two leaf one for simplicity.
 
@@ -190,7 +193,7 @@ $$
 -\big[\,y_i \log \hat p_i + (1 - y_i) \log (1 - \hat p_i)\,\big]
 $$
 
-This is the negative log of the Bernoulli likelihood contribution for that customer. Back-propagation worked out the gradients. RMSprop used them to update the weights and biases in batches of 128. I used dropout to stop the network relying too much on one particular unit.
+This is the negative log of the Bernoulli likelihood contribution for that customer. Back-propagation worked out the gradients. RMSprop used them to update the weights and biases in batches of 128. I used a dropout layer after each hidden layer, so a random 30% of the activations are set to zero during each iteration of training, which helps stop the network overfitting.
 
 I fitted the network in R using `keras3`, trained it for 30 epochs and checked the validation loss after each one. I used `set_random_seed(1)` to make the fit easier to reproduce.
 
@@ -234,6 +237,9 @@ A credit limit that was NT$100,000 higher was associated with about 18% lower od
 The intervals for university and high school both included 1, so the differences from the graduate school group weren't as clear after I included the other predictors. The other/unknown group had lower estimated odds but since it's a smaller group containing unexplained codes, I didn't consider it too much for my analysis.
 
 These are associations. E.g., a higher limit could possibly reflect the bank’s own judgement of how risky they deem a customer. The p-values and confidence intervals also treat the model chosen by `stepAIC()` as fixed, so they may understate the uncertainty. In the half-normal plot, most points lay in the simulated envelope, with some of the larger residuals above it.
+
+The model I chose only had main effects so I also checked for interaction and non-linear effects by adding an interaction between September repayment status and credit limit, as well as squared terms for age and credit limit. The AIC fell from 20,856 to 20,755. The age term wasn't significant. However, the squared limit term was, so the drop in odds for a higher limit gets smaller as the limit increases.
+The interaction was also significant. Being two or more months late had a bigger impact for customers with higher limits (odds ratio of around 4.0 at NT$50,000 compared with around 5.8 at NT$200,000). On the test set this model had an AUC of 0.7654, which is just a bit higher than the main effects model (0.7615) but still just below the neural network (0.7679). I kept the main effects model for the comparison because its odds ratios are easier to explain.
 
 ## 5.2 Linear discriminant analysis
 
@@ -318,6 +324,8 @@ For four of the five models, the extra false positives outnumbered the extra def
 
 The neural network had the highest test AUC (0.7679), only 0.0064 above logistic regression (0.7615). LDA and the random forest were close to both, and the two-leaf tree had a lower AUC of 0.6406. September’s repayment status stood out to me across multiple parts of the analysis. It was the only split in the pruned tree and ranked first in the forest’s importance plot. Logistic regression already picked up the difference between customers who paid on time and those who were late, which might help explain why the more flexible models didn't add much here.
 
+For two classes, LDA has the same form as logistic regression. The maain difference though is in how the parameters are estimated. In practice the results are ususually very similar, which matches their AUCs here (0.7605 and 0.7615).
+
 The main takeaway I got from this analysis was seeing the trade-off between predictive performance and interpretability. With logistic regression, I could say that customers who were two or more months late in September had about five times the odds of default of those who paid on time, keeping the other predictors fixed (95% CI 4.31 to 5.78). The network’s prediction comes from weights and biases working together across the layers, so it’s harder to explain what each predictor contributes. Because the AUCs were really close, I’d rather use the model I can explain more easily, instead of a more flexible model.
 
 At the 0.5 cutoff, all five models missed most of the defaults. The network had the highest AUC, but at that cutoff it caught only 450 defaults compared with 476 for logistic regression. Accuracy was around 82% for all five models, even though each one missed most of the defaults. Lowering the cutoff helped most of the models catch more defaults, but it also meant flagging more customers who didn’t default. That's the trade-off. To choose a better cutoff, I’d want to know what each type of mistake actually costs the bank.
@@ -327,7 +335,7 @@ At the 0.5 cutoff, all five models missed most of the defaults. The network had 
 - I only used one random train/test split. The differences in AUC between the top four models were very small, so a different split could change their order. Using cross-validation or the bootstrap (from the lectures) could help me see how stable the differences in AUC are.
 - Neural network: I only tried one architecture and one dropout rate, so a different combination might have done a bit better.
 - LDA assumes that the predictors are jointly normal within each class, which doesn’t fit the 0/1 indicators or the skewed amounts.
-- In logistic regression, I assumed a linear relationship between each numerical predictor and the log odds of default
+- I only tested one interaction and two squared terms in the logistic regression. They made the fit better, so there could be other effects I didn't check
 - The p-values and CIs treat the model as fixed, so they might make the estimates look more certain than they actually are.
 
 **Dataset limitations:**
