@@ -11,7 +11,7 @@
 # better than logistic regression and LDA on the same test set?
 # I used AUC to see how well the models ranked customers by default risk.
 # I also checked how many defaults they caught and how many false positives
-# they gave at each cutoff.
+# they gave at the cutoffs.
 # The outcome is default (0 = no default, 1 = default).
 # First I checked the data and investigate it and then fit and compare a few
 # classification models (logistic regression, LDA, trees and a neural network).
