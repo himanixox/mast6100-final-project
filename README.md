@@ -90,6 +90,16 @@ then run `R/credit_default_analysis.R` from the top.
   the GLM, the other models, both comparison tables and the ROC curves.
 - Wrote the discussion/limitations and conclusion section, so my draft of the report is done!!
 
+### 2nd December 2026
+- Checked for interaction and non-linear effects in the logistic regression 
+  after my mini-project feedback (AIC improved, test AUC went from 0.7615 to 0.7654).
+
+### 3rd December 2026
+- Went through the whole report to corrected wording and made sure it sounds clear.
+- Fixed some typos and grammar.
+- Cut parts that repeated the tables or earlier sections and made the last 
+  two figures slightly smaller, so the report fits on 10 pages.
+
 ## Extra notes
 
 Lecturer shared a commit message format (Task / Changes / Testing / Issues / Resolution) on 1st 
