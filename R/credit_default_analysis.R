@@ -1051,9 +1051,29 @@ legend("bottomright",
 #
 # I think the more flexible models didn't make much of a difference overall,
 # so I'd stick with logistic regression. Its AUC
-# was close to the network's and I can use odds ratios and confidence
+# was close to the neuralnetwork's and I can use odds ratios and confidence
 # intervals to explain how the predictors relate to default.
 #
 # September repayment status was the only split in the pruned tree
 # and came out top in the random forest's importance plot. I only used one train/test
 # split, so the models might rank differently on another split.
+
+
+###############################################################################
+# 26. SOFTWARE INFO
+###############################################################################
+
+# The R and package versions I used.
+R.version.string
+
+packageVersion("ggplot2")
+packageVersion("MASS")
+packageVersion("hnp")
+packageVersion("tree")
+packageVersion("randomForest")
+packageVersion("keras3")
+packageVersion("reticulate")
+packageVersion("ROCR")
+
+# Python version used by keras
+reticulate::py_config()$version
