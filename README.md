@@ -8,7 +8,7 @@ I'm doing the analysis in R.
 
 "Can we predict whether a credit card customer will default on their next
 payment, and do more flexible models (a classification tree, random forest 
-and neural network) actually perform better than logistic regression and LDA?"
+and neural network) actually do better than logistic regression and LDA?"
 
 I used AUC to see how well the models ranked customers by default risk.
 I also checked how many defaults they caught and how many false positives they 
@@ -30,8 +30,20 @@ The CSV is saved in `data/credit_default.csv`.
 
 ## How to run
 
-Open `mast6100-final-project.Rproj` in RStudio,
-then run `R/credit_default_analysis.R` from the top.
+1. Open `mast6100-final-project.Rproj` in RStudio so the working directory
+   is the project folder.
+2. Install the packages in section 26 of my script.
+3. Run `R/credit_default_analysis.R` from the top.
+4. The script saves the figures to `figures/` and the result tables to `results/`.
+5. To open the report, open `report.Rmd` and click Knit.
+
+## Files
+
+- `R/credit_default_analysis.R` - the full analysis
+- `report.Rmd` - the report (knits to Word)
+- `data/credit_default.csv` - original UCI data
+- `figures/` - plots used in the report
+- `results/` - comparison tables and odds ratios
 
 ## Progress log
 
@@ -51,7 +63,7 @@ then run `R/credit_default_analysis.R` from the top.
 - Split the data 80/20 into training (24,000) and test (6,000) sets.
 - EDA on the training data: default rates by group, boxplots and correlations.
 - September repayment status showed the clearest difference in default rates.
-  The monthly bill amounts were had a strong correlation.
+  The monthly bill amounts had a strong correlation.
 - Fitted the logistic regression (GLM) with all predictors and
   then used stepAIC to simplify it.
 - Looked at the odds ratios and confidence intervals and
@@ -62,7 +74,7 @@ then run `R/credit_default_analysis.R` from the top.
   defaulted and those who didn’t.
 - Fitted a classification tree and pruned it with cross-validation.
 - Fitted bagging and a random forest and compared them with OOB error
-  (The random forest was a only a little bit better).
+  (The random forest was only a little bit better).
 - Got keras working (had to switch to Python 3.11 because TensorFlow
   doesn't support 3.13).
 - Fitted a neural network with two hidden layers and dropout (used 20% of the
@@ -95,10 +107,14 @@ then run `R/credit_default_analysis.R` from the top.
   after my mini-project feedback (AIC improved, test AUC went from 0.7615 to 0.7654).
 
 ### 3rd December 2026
-- Went through the whole report to corrected wording and made sure it sounds clear.
+- Went through the whole report to correct wording and made sure it sounds clear.
 - Fixed some typos and grammar.
 - Cut parts that repeated the tables or earlier sections and made the last 
   two figures slightly smaller, so the report fits on 10 pages.
+  
+### 4th December 2026
+- Added a software info section to the end of my analysis script.
+- Updated the README with instructions on how to run everything.
 
 ## Extra notes
 

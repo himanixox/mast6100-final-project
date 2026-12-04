@@ -28,6 +28,19 @@
 # HOW TO RUN THE SCRIPT
 # Open mast6100-final-project.Rproj in RStudio first, so the working directory
 # is the project folder. Then just run the script from the top.
+#
+# SOFTWARE USED
+# R 4.4.2 (2024-10-31 ucrt)
+# ggplot2 4.0.3       - plots
+# MASS 7.3.65         - stepAIC() and lda()
+# hnp 1.2.7           - half-normal plot for the logistic model
+# tree 1.0.45         - classification tree and pruning
+# randomForest 4.7.1.2 - bagging and random forest
+# keras3 1.5.1        - neural network
+# reticulate 1.46.0   - lets keras use Python (Python 3.11)
+# ROCR 1.0.12         - ROC curves and AUC
+# Install these packages before running the script. Section 26 at the end
+# shows the versions I used.
 
 
 ###############################################################################
