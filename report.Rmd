@@ -19,7 +19,7 @@ I’ve managed my own investments since I was 17, which got me interested in how
 
 My research question is:
 
-> *Can we predict whether a credit card customer will default on their next payment, and do more flexible models (a classification tree, random forest and neural network) actually do better than logistic regression and LDA?*
+> *Can we predict whether a credit card customer will default on their next payment and do more flexible models (a classification tree, random forest and neural network) actually do better than logistic regression and LDA?*
 
 I used logistic regression as my main point of comparison because it's a GLM and I can explain its coefficients using odds ratios and confidence intervals. I included LDA as another classification method. The tree gives a simple set of rules, while the random forest and neural network let me see if more flexible models improve prediction.
 

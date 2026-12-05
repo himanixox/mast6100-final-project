@@ -7,7 +7,7 @@ I'm doing the analysis in R.
 ## Research question
 
 "Can we predict whether a credit card customer will default on their next
-payment, and do more flexible models (a classification tree, random forest 
+payment and do more flexible models (a classification tree, random forest 
 and neural network) actually do better than logistic regression and LDA?"
 
 I used AUC to see how well the models ranked customers by default risk.
@@ -115,6 +115,9 @@ The CSV is saved in `data/credit_default.csv`.
 ### 4th December 2026
 - Added a software info section to the end of my analysis script.
 - Updated the README with instructions on how to run everything.
+
+### 5th December 2026
+- Made the 5 page presentation slides.
 
 ## Extra notes
 
